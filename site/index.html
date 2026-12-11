@@ -69,16 +69,17 @@ footer{background:#071f17;color:#9fc1b4;text-align:center;padding:26px 0;font-si
 <body>
 <nav><div class="wrap"><img src="/img/logo.png" alt=""><b>Islamic Browser</b>
 <a class="l" href="#features">ফিচার</a><a class="l" href="#install">ইনস্টল</a><a class="l" href="#faq">প্রশ্নোত্তর</a>
-<a class="btn sm" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe">ডাউনলোড</a></div></nav>
+<a class="btn sm" id="navdl" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe">ডাউনলোড</a></div></nav>
 
 <header class="hero"><div class="wrap">
 <img class="logo" src="/img/logo.png" alt="Islamic Browser logo">
 <h1>হালকা, নিরাপদ ও<br>ইসলামিক ব্রাউজার</h1>
-<p class="sub">নামাজের সময়, আযান অ্যালার্ট, কিবলা এবং হারাম কনটেন্ট ব্লকার — সবকিছু এক ব্রাউজারে। Windows এর জন্য সম্পূর্ণ ফ্রি।</p>
+<p class="sub">নামাজের সময়, আযান অ্যালার্ট, কিবলা এবং হারাম কনটেন্ট ব্লকার — সবকিছু এক ব্রাউজারে। Windows ও Mac এর জন্য সম্পূর্ণ ফ্রি।</p>
 <div class="cta">
 <a class="btn" id="dl" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe">⬇ Windows এর জন্য ডাউনলোড</a>
+<a class="btn" id="dlm" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-mac.zip" data-os="mac">⬇ Mac এর জন্য ডাউনলোড</a>
 <a class="btn ghost" href="#features">ফিচার দেখুন</a></div>
-<small id="ver">Windows 10 / 11 (64-bit) · ইনস্টলার ~৭১ MB</small>
+<small id="ver">Windows 10 / 11 (64-bit) · ইনস্টলার ~৭১ MB · macOS 12+ (Apple Silicon ও Intel)</small>
 <div class="shot"><img src="/img/app-dark.png" alt="Islamic Browser এর হোম পেজ"></div>
 </div></header>
 
@@ -89,38 +90,47 @@ footer{background:#071f17;color:#9fc1b4;text-align:center;padding:26px 0;font-si
 <div class="card"><div class="ic">🧭</div><h3>কিবলার দিক</h3><p>আপনার অবস্থান থেকে কাবার দিক কত ডিগ্রিতে, হোম পেজেই দেখুন।</p></div>
 <div class="card"><div class="ic">🛡️</div><h3>হারাম কনটেন্ট ব্লকার</h3><p>অ্যাডাল্ট ও জুয়ার সাইট এবং বিজ্ঞাপন ব্লক করে। সেটিংস থেকে যেকোনো সময় চালু/বন্ধ।</p></div>
 <div class="card"><div class="ic">📖</div><h3>ইসলামিক হোম পেজ</h3><p>আজকের আয়াত ও হাদীস, হিজরি তারিখ এবং কুরআন, সুন্নাহ সহ প্রয়োজনীয় সাইটের শর্টকাট।</p></div>
-<div class="card"><div class="ic">⚡</div><h3>হালকা ও দ্রুত</h3><p>Windows এর Edge ইঞ্জিনের উপর তৈরি, তাই অ্যাপ কম মেমোরি নেয় এবং দ্রুত চালু হয়।</p></div>
-<div class="card"><div class="ic">🔄</div><h3>অটো আপডেট</h3><p>নতুন ভার্সন এলে নিজে থেকেই ডাউনলোড হয়। প্রতিবার আবার ইনস্টল করতে হয় না।</p></div>
+<div class="card"><div class="ic">⚡</div><h3>হালকা ও দ্রুত</h3><p>Windows এ Edge ও Mac এ Safari ইঞ্জিনের উপর তৈরি, তাই অ্যাপ কম মেমোরি নেয় এবং দ্রুত চালু হয়।</p></div>
+<div class="card"><div class="ic">🔄</div><h3>অটো আপডেট</h3><p>Windows এ নতুন ভার্সন এলে নিজে থেকেই ডাউনলোড হয়, প্রতিবার আবার ইনস্টল করতে হয় না। (Mac এ অটো আপডেট শিগগিরই আসছে।)</p></div>
 </div></div></section>
 
 <section class="alt"><div class="wrap two">
 <div><h2 style="text-align:left">সবকিছু হাতের কাছে</h2>
 <p style="color:var(--mu)">ট্যাব, বুকমার্ক, হিস্ট্রি, ডাউনলোড, জুম, পেজে খুঁজুন, প্রিন্ট — আধুনিক ব্রাউজারের সব দরকারি ফিচার একটি সাজানো মেনুতে। লাইট ও ডার্ক দুই থিমই আছে।</p>
-<ul style="color:var(--mu);padding-left:20px"><li>DuckDuckGo, Google বা Bing — পছন্দমতো সার্চ ইঞ্জিন</li><li>Karachi, MWL, ISNA সহ একাধিক নামাজ ক্যালকুলেশন মেথড</li><li>এক ক্লিকে ব্রাউজিং ডেটা মুছুন</li></ul></div>
+<ul style="color:var(--mu);padding-left:20px"><li>DuckDuckGo, Google বা Bing — পছন্দমতো সার্চ ইঞ্জিন</li><li>Karachi, MWL, ISNA সহ একাধিক নামাজ ক্যালকুলেশন মেথড</li><li>এক ক্লিকে ব্রাউজিং ডেটা মুছুন</li><li>Windows এ Chrome থেকে পাসওয়ার্ড ও বুকমার্ক ইমপোর্ট, ব্রাউজার বন্ধ করলেও ট্যাব ফিরে আসে</li></ul></div>
 <img src="/img/app-light.png" alt="Islamic Browser লাইট থিম" loading="lazy">
 </div></section>
 
 <section id="install"><div class="wrap">
 <h2>ইনস্টল করবেন যেভাবে</h2><p class="lead">অ্যাডমিন পারমিশন লাগে না। এক মিনিটেই হয়ে যায়।</p>
+<h3 style="text-align:center">🪟 Windows</h3>
 <ol class="steps">
 <li><b>Setup ফাইলটি ডাউনলোড করুন</b> — উপরের ডাউনলোড বাটনে ক্লিক করুন।</li>
 <li><b>IslamicBrowser-win-Setup.exe</b> ফাইলে ডাবল ক্লিক করুন।</li>
 <li>ইনস্টল শেষ হলে ব্রাউজার নিজে থেকেই খুলবে। Desktop ও Start Menu তেও শর্টকাট পাবেন।</li></ol>
 <div class="note">⚠️ <b>Windows SmartScreen সতর্কতা:</b> অ্যাপটি এখনো কোড-সাইনড নয়, তাই প্রথমবার “Windows protected your PC” দেখাতে পারে। <b>More info → Run anyway</b> চাপলে ইনস্টল শুরু হবে। সোর্স কোড GitHub এ খোলা আছে, চাইলে নিজে যাচাই করে নিতে পারেন।</div>
+
+<h3 style="text-align:center;margin-top:36px"> Mac</h3>
+<ol class="steps">
+<li><b>IslamicBrowser-mac.zip</b> ডাউনলোড করুন (উপরের “Mac এর জন্য ডাউনলোড” বাটন)।</li>
+<li>zip খুলে <b>Islamic Browser</b> অ্যাপটি <b>Applications</b> ফোল্ডারে টেনে রাখুন।</li>
+<li>প্রথমবার খুলতে গেলে macOS সতর্ক করবে। তখন <b>System Settings → Privacy &amp; Security</b> এ নিচে গিয়ে <b>“Open Anyway”</b> চাপুন (পুরোনো macOS এ অ্যাপে রাইট-ক্লিক → Open)। এরপর থেকে সাধারণভাবেই খুলবে।</li></ol>
+<div class="note">⚠️ <b>Mac এর সতর্কতা:</b> অ্যাপটি এখনো Apple দ্বারা নোটারাইজড নয়, তাই প্রথমবার “Apple cannot check it for malicious software” দেখাতে পারে। সোর্স কোড GitHub এ খোলা আছে। Mac ভার্সনে পাসওয়ার্ড ম্যানেজার ও এক্সটেনশন এখনো নেই।</div>
 </div></section>
 
 <section class="alt" id="faq"><div class="wrap">
 <h2>প্রশ্নোত্তর</h2><p class="lead">&nbsp;</p>
 <details><summary>এটা কি সত্যিই ফ্রি?</summary><p>হ্যাঁ, সম্পূর্ণ ফ্রি এবং ওপেন সোর্স।</p></details>
+<details><summary>কোন কোন Mac এ চলবে?</summary><p>macOS 12 (Monterey) বা নতুন — Apple Silicon (M1/M2/M3…) ও Intel দুটোতেই।</p></details>
 <details><summary>কোন কোন Windows এ চলবে?</summary><p>Windows 10 ও Windows 11 (64-bit)। আলাদা কিছু ইনস্টল করতে হবে না — প্রয়োজনীয় সবকিছু ইনস্টলারের ভেতরেই আছে।</p></details>
 <details><summary>নামাজের সময় কীভাবে ঠিক হয়?</summary><p>ইন্টারনেটের IP থেকে আনুমানিক শহর ধরে Aladhan এর হিসাব ব্যবহার করা হয়। ডিফল্ট মেথড Karachi (বাংলাদেশের জন্য প্রচলিত)। সেটিংস থেকে মেথড বদলানো যায়।</p></details>
 <details><summary>ব্লকার কি সব হারাম সাইট আটকাতে পারে?</summary><p>না। এটি পরিচিত সাইটের তালিকা ও কিওয়ার্ডের ভিত্তিতে কাজ করে, তাই ১০০% নয়। তালিকা ক্রমশ বাড়ানো হবে।</p></details>
-<details><summary>আপডেট কীভাবে পাব?</summary><p>ব্রাউজার চালু থাকলে নতুন ভার্সন নিজে ডাউনলোড হয় এবং ব্রাউজার বন্ধ করে আবার খুললেই নতুন ভার্সন পেয়ে যাবেন।</p></details>
+<details><summary>আপডেট কীভাবে পাব?</summary><p>Windows এ ব্রাউজার চালু থাকলে নতুন ভার্সন নিজে ডাউনলোড হয় এবং ব্রাউজার বন্ধ করে আবার খুললেই নতুন ভার্সন পেয়ে যাবেন। Mac এ আপাতত নতুন zip ডাউনলোড করে অ্যাপ বদলাতে হবে।</p></details>
 <details><summary>আনইনস্টল করব কীভাবে?</summary><p>Windows Settings → Apps → Installed apps থেকে “Islamic Browser” আনইনস্টল করুন।</p></details>
 </div></section>
 
 <section class="final"><div class="wrap"><h2>আজই ব্যবহার শুরু করুন</h2><p class="lead" style="color:#cfe6dc">বিসমিল্লাহ বলে ডাউনলোড করুন।</p>
-<a class="btn" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe">⬇ Windows এর জন্য ডাউনলোড</a></div></section>
+<a class="btn" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe">⬇ Windows এর জন্য ডাউনলোড</a> <a class="btn" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-mac.zip" data-os="mac">⬇ Mac এর জন্য ডাউনলোড</a></div></section>
 
 <footer><div class="wrap">Islamic Browser · <a href="https://github.com/advanceseoacademy/islamic-browser">GitHub</a> · <a href="https://github.com/advanceseoacademy/islamic-browser/releases">সব ভার্সন</a></div></footer>
 
@@ -129,23 +139,21 @@ footer{background:#071f17;color:#9fc1b4;text-align:center;padding:26px 0;font-si
 <h3 id="mh">🕌 ডাউনলোড শুরু হয়েছে</h3>
 <div class="bar" id="mbar"><b></b></div>
 <p id="mp" style="margin:0;color:var(--mu)">কয়েক সেকেন্ডের মধ্যে <b>IslamicBrowser-win-Setup.exe</b> ডাউনলোড হতে শুরু করবে।</p>
-<ol>
-<li><i>১</i><span>ব্রাউজারের ডাউনলোড তালিকা থেকে <b>IslamicBrowser-win-Setup.exe</b> খুলুন।</span></li>
-<li><i>২</i><span>“Windows protected your PC” এলে <b>More info → Run anyway</b> চাপুন।</span></li>
-<li><i>৩</i><span>ইনস্টল শেষে Islamic Browser নিজে থেকেই খুলবে। বিসমিল্লাহ!</span></li></ol>
+<ol id="msteps"></ol>
 <button class="okbtn" onclick="closeM()">ঠিক আছে, বন্ধ করুন</button>
 <p style="font-size:14px;color:var(--mu);margin:12px 0 0;text-align:center">ডাউনলোড শুরু না হলে <a id="retry" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe">এখানে ক্লিক করুন</a>।</p>
 </div></div>
 
 <script>
-const DL='https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe';
+const DL='https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe',MAC='https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-mac.zip';
+const STEPS={win:'<li><i>১</i><span>ব্রাউজারের ডাউনলোড তালিকা থেকে <b>IslamicBrowser-win-Setup.exe</b> খুলুন।</span></li><li><i>২</i><span>“Windows protected your PC” এলে <b>More info → Run anyway</b> চাপুন।</span></li><li><i>৩</i><span>ইনস্টল শেষে Islamic Browser নিজে থেকেই খুলবে। বিসমিল্লাহ!</span></li>',mac:'<li><i>১</i><span><b>IslamicBrowser-mac.zip</b> খুলে অ্যাপটি <b>Applications</b> এ রাখুন।</span></li><li><i>২</i><span>প্রথমবার সতর্কতা এলে <b>System Settings → Privacy &amp; Security → Open Anyway</b> চাপুন।</span></li><li><i>৩</i><span>এরপর অ্যাপ খুলুন। বিসমিল্লাহ!</span></li>'};
 const modal=document.getElementById('modal');
 let t1,t2;
 function closeM(){modal.classList.remove('open');clearTimeout(t1);clearTimeout(t2)}
-function openM(){
+function openM(os){os=os||'win';const f=os==='mac'?'IslamicBrowser-mac.zip':'IslamicBrowser-win-Setup.exe';document.getElementById('msteps').innerHTML=STEPS[os];document.getElementById('retry').href=os==='mac'?MAC:DL;
   document.getElementById('mh').textContent='🕌 ডাউনলোড শুরু হয়েছে';
   document.getElementById('mbar').style.display='';
-  document.getElementById('mp').innerHTML='কয়েক সেকেন্ডের মধ্যে <b>IslamicBrowser-win-Setup.exe</b> ডাউনলোড হতে শুরু করবে।';
+  document.getElementById('mp').innerHTML='কয়েক সেকেন্ডের মধ্যে <b>'+f+'</b> ডাউনলোড হতে শুরু করবে।';
   modal.classList.add('open');clearTimeout(t1);clearTimeout(t2);
   // we cannot see the browser's download progress, so after a few seconds switch to the "now install it" message and auto-close
   t1=setTimeout(()=>{document.getElementById('mh').textContent='✅ ডাউনলোড হয়ে গেলে ইনস্টল করুন';
@@ -156,21 +164,23 @@ function openM(){
 modal.addEventListener('click',e=>{if(e.target===modal)closeM()});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 // Chrome-style: download starts immediately and a "download started" box explains the next steps
-document.querySelectorAll('a[href$="Setup.exe"]').forEach(a=>a.addEventListener('click',()=>setTimeout(openM,250)));
+document.querySelectorAll('a[href$="Setup.exe"]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>openM('win'),250)));
+document.querySelectorAll('a[data-os="mac"]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>openM('mac'),250)));
 // OS detection
-const ua=navigator.userAgent;let osTxt='Windows 10 / 11 (64-bit)',warn='';
-if(/Android/i.test(ua)){warn='আপনি Android ব্যবহার করছেন — Islamic Browser এখন শুধু Windows কম্পিউটারের জন্য।'}
-else if(/iPhone|iPad|iPod/i.test(ua)){warn='আপনি iOS ব্যবহার করছেন — Islamic Browser এখন শুধু Windows কম্পিউটারের জন্য।'}
-else if(/Mac OS X|Macintosh/i.test(ua)){warn='আপনি macOS ব্যবহার করছেন — Islamic Browser এখন শুধু Windows এর জন্য।'}
-else if(/Linux|X11|CrOS/i.test(ua)&&!/Windows/i.test(ua)){warn='আপনি Linux ব্যবহার করছেন — Islamic Browser এখন শুধু Windows এর জন্য।'}
+const ua=navigator.userAgent;let osTxt='Windows 10 / 11 (64-bit)',warn='',isMac=false;
+if(/Android/i.test(ua)){warn='আপনি Android ব্যবহার করছেন — Islamic Browser এখন শুধু Windows ও Mac কম্পিউটারের জন্য।'}
+else if(/iPhone|iPad|iPod/i.test(ua)){warn='আপনি iOS ব্যবহার করছেন — Islamic Browser এখন শুধু Windows ও Mac কম্পিউটারের জন্য।'}
+else if(/Mac OS X|Macintosh/i.test(ua)){isMac=true}
+else if(/Linux|X11|CrOS/i.test(ua)&&!/Windows/i.test(ua)){warn='আপনি Linux ব্যবহার করছেন — Islamic Browser এখন শুধু Windows ও Mac এর জন্য।'}
 else if(/Windows NT (5|6\.[0-1])/i.test(ua)){warn='আপনার Windows ভার্সন পুরোনো। Windows 10 বা 11 লাগবে।'}
 let sizeTxt='';
-function showVer(){const v=document.getElementById('ver');v.textContent=window._ver+osTxt+(sizeTxt?' · ইনস্টলার '+sizeTxt:'')}
+function showVer(){const v=document.getElementById('ver');v.textContent=window._ver+osTxt+(sizeTxt?' · ডাউনলোড '+sizeTxt:'')}
 window._ver='';
+if(isMac){osTxt='macOS 12+ (Apple Silicon ও Intel)';const d1=document.getElementById('dl'),d2=document.getElementById('dlm');d2.parentNode.insertBefore(d2,d1);d1.classList.add('ghost');document.getElementById('navdl').href=MAC;document.getElementById('navdl').dataset.os='mac';document.getElementById('navdl').addEventListener('click',()=>setTimeout(()=>openM('mac'),250))}
 if(warn){const d=document.createElement('div');d.className='osnote';d.style.display='block';d.textContent=warn;document.querySelector('.hero .cta').after(d)}
 // show the latest released version next to the download button
 fetch('https://api.github.com/repos/advanceseoacademy/islamic-browser/releases/latest')
  .then(r=>r.json()).then(j=>{if(j.tag_name){window._ver='সর্বশেষ ভার্সন '+j.tag_name+' · ';
-  const a=(j.assets||[]).find(x=>x.name==='IslamicBrowser-win-Setup.exe');if(a)sizeTxt=(a.size/1048576).toFixed(1)+' MB';showVer()}}).catch(()=>{});
+  const a=(j.assets||[]).find(x=>x.name===(isMac?'IslamicBrowser-mac.zip':'IslamicBrowser-win-Setup.exe'));if(a)sizeTxt=(a.size/1048576).toFixed(1)+' MB';showVer()}}).catch(()=>{});
 </script>
 </body></html>
