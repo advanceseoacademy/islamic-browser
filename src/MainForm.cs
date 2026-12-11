@@ -73,7 +73,7 @@ class MainForm : Form
         strip.CloseRequested += CloseTab;
 
         BuildMenu();
-        menuBtn.Click += (_, _) => menu.Show(menuBtn, new Point(menuBtn.Width - menu.Width, menuBtn.Height + S(4)), ToolStripDropDownDirection.BelowLeft);
+        menuBtn.Click += (_, _) => menu.Show(menuBtn, new Point(menuBtn.Width, menuBtn.Height + S(4)), ToolStripDropDownDirection.BelowLeft);
 
         findBar.Height = S(40);
         foreach (Control c in new Control[] { findBox, findPrev, findNext, findClose }) findBar.Controls.Add(c);
@@ -209,19 +209,58 @@ class MainForm : Form
         public override Color SeparatorLight => Theme.MenuBg;
     }
 
+    class MenuRenderer : ToolStripProfessionalRenderer
+    {
+        public MenuRenderer() : base(new MenuColors()) { RoundedEdges = false; }
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        { using var b = new SolidBrush(Theme.MenuBg); e.Graphics.FillRectangle(b, e.AffectedBounds); }
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            if (e.ToolStrip is not ToolStripDropDown) return;
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var p = Theme.Round(new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1), 10);
+            using var pen = new Pen(Theme.Press); e.Graphics.DrawPath(pen, p);
+        }
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (!e.Item.Selected || !e.Item.Enabled) return;
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var p = Theme.Round(new Rectangle(6, 1, e.Item.Width - 12, e.Item.Height - 2), 6);
+            using var b = new SolidBrush(Theme.Hover); e.Graphics.FillPath(b, p);
+        }
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            using var pen = new Pen(Theme.Hover);
+            int y = e.Item.Height / 2; e.Graphics.DrawLine(pen, 14, y, e.Item.Width - 14, y);
+        }
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = Theme.Text; base.OnRenderArrow(e); }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = e.Item.Enabled ? Theme.Text : Theme.Disabled; base.OnRenderItemText(e);
+            if (e.Item.Tag is string k && k.Length > 0)
+                TextRenderer.DrawText(e.Graphics, k, e.TextFont, new Rectangle(0, e.TextRectangle.Y, e.Item.Width - 18, e.TextRectangle.Height), Theme.Muted,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    static void Round(ToolStripDropDown d)
+    {
+        d.Opened += (_, _) => { d.Region?.Dispose(); d.Region = new Region(Theme.Round(new Rectangle(0, 0, d.Width, d.Height), 10)); };
+    }
+
     ToolStripMenuItem MI(string text, Action act, string? keys = null)
     {
-        var i = new ToolStripMenuItem(text) { ShortcutKeyDisplayString = keys, ForeColor = Theme.Text, Padding = new Padding(2, 6, 2, 6) };
+        var i = new ToolStripMenuItem(text) { Tag = keys, ForeColor = Theme.Text, Padding = new Padding(4, 7, 4, 7) };
         i.Click += (_, _) => act();
         return i;
     }
 
     void BuildMenu()
     {
-        menu.Renderer = new ToolStripProfessionalRenderer(new MenuColors()) { RoundedEdges = false };
-        menu.BackColor = Theme.MenuBg; menu.MinimumSize = new Size(S(280), 0);
+        menu.Renderer = new MenuRenderer();
+        menu.BackColor = Theme.MenuBg; menu.MinimumSize = new Size(S(300), 0); menu.Padding = new Padding(0, 6, 0, 6);
 
-        var bm = new ToolStripMenuItem("বুকমার্ক") { ForeColor = Theme.Text, Padding = new Padding(2, 6, 2, 6) };
+        var bm = new ToolStripMenuItem("বুকমার্ক") { ForeColor = Theme.Text, Padding = new Padding(4, 7, 4, 7) };
         bm.DropDownOpening += (_, _) =>
         {
             bm.DropDownItems.Clear();
@@ -232,7 +271,7 @@ class MainForm : Form
         };
         bm.DropDownItems.Add(new ToolStripMenuItem("..."));
 
-        var hist = new ToolStripMenuItem("হিস্ট্রি") { ForeColor = Theme.Text, Padding = new Padding(2, 6, 2, 6) };
+        var hist = new ToolStripMenuItem("হিস্ট্রি") { ForeColor = Theme.Text, Padding = new Padding(4, 7, 4, 7) };
         hist.DropDownOpening += (_, _) =>
         {
             hist.DropDownItems.Clear();
@@ -245,11 +284,12 @@ class MainForm : Form
         };
         hist.DropDownItems.Add(new ToolStripMenuItem("..."));
 
-        var zoom = new ToolStripMenuItem("জুম") { ForeColor = Theme.Text, Padding = new Padding(2, 6, 2, 6) };
+        var zoom = new ToolStripMenuItem("জুম") { ForeColor = Theme.Text, Padding = new Padding(4, 7, 4, 7) };
         zoom.DropDownItems.Add(MI("বড় করুন", () => Zoom(+0.1), "Ctrl +"));
         zoom.DropDownItems.Add(MI("ছোট করুন", () => Zoom(-0.1), "Ctrl -"));
         zoom.DropDownItems.Add(MI("রিসেট (১০০%)", () => Zoom(0), "Ctrl 0"));
 
+        Round(menu); Round(bm.DropDown); Round(hist.DropDown); Round(zoom.DropDown);
         bm.DropDown.BackColor = hist.DropDown.BackColor = zoom.DropDown.BackColor = Theme.MenuBg;
         menu.Items.AddRange(new ToolStripItem[]
         {
