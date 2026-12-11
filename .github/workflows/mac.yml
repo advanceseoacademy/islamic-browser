@@ -1,0 +1,29 @@
+name: mac-build
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["mac/**", ".github/workflows/mac.yml"]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: bash mac/build.sh 1.0.0
+      - name: Launch and take a screenshot
+        run: |
+          export IB_DATA_ROOT="$RUNNER_TEMP/ibdata"
+          open "mac/dist/Islamic Browser.app"
+          sleep 12
+          screencapture -x "$RUNNER_TEMP/shot1.png" || true
+          pgrep -fl IslamicBrowser || echo "NOT RUNNING"
+          cp "$RUNNER_TEMP"/shot*.png mac/dist/ || true
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: islamic-browser-mac
+          path: |
+            mac/dist/*.zip
+            mac/dist/*.png

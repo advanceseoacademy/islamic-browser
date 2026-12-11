@@ -1,0 +1,540 @@
+import Cocoa
+import WebKit
+
+// MARK: Palette
+extension NSColor {
+    static func hex(_ v: UInt32, _ a: CGFloat = 1) -> NSColor {
+        NSColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: a)
+    }
+    static func dyn(_ light: NSColor, _ dark: NSColor) -> NSColor {
+        NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light }
+    }
+}
+enum Palette {
+    static let strip = NSColor.dyn(.hex(0xD3E3DA), .hex(0x0A1612))
+    static let tabActive = NSColor.dyn(.hex(0xF3F7F4), .hex(0x20312A))
+    static let toolbar = NSColor.dyn(.hex(0xF3F7F4), .hex(0x20312A))
+    static let field = NSColor.dyn(.hex(0xE0EBE5), .hex(0x2E433A))
+    static let text = NSColor.dyn(.hex(0x13322A), .hex(0xE3F0EA))
+    static let dim = NSColor.dyn(.hex(0x5E7A70), .hex(0x8FB0A2))
+    static let gold = NSColor.hex(0xD4AF37)
+    static let green = NSColor.hex(0x14705A)
+}
+
+// MARK: Tab bar (custom drawn)
+final class TabBarView: NSView {
+    var titles: [String] = [] { didSet { needsDisplay = true } }
+    var selected = 0 { didSet { needsDisplay = true } }
+    var onSelect: ((Int) -> Void)?, onClose: ((Int) -> Void)?, onNew: (() -> Void)?
+    var onContext: ((Int, NSEvent) -> Void)?
+    override var isFlipped: Bool { true }
+
+    let inset: CGFloat = 8, plusW: CGFloat = 36
+    var tabW: CGFloat {
+        let n = CGFloat(max(titles.count, 1))
+        return min(220, max(56, (bounds.width - inset - plusW - 8) / n))
+    }
+    func tabRect(_ i: Int) -> NSRect { NSRect(x: inset + CGFloat(i) * tabW, y: 6, width: tabW, height: bounds.height - 6) }
+    func closeRect(_ i: Int) -> NSRect { let r = tabRect(i); return NSRect(x: r.maxX - 26, y: r.minY + (r.height - 18) / 2, width: 18, height: 18) }
+    func plusRect() -> NSRect { NSRect(x: inset + CGFloat(titles.count) * tabW + 4, y: 9, width: 26, height: 22) }
+
+    override func draw(_ dirty: NSRect) {
+        Palette.strip.setFill(); bounds.fill()
+        let para = NSMutableParagraphStyle(); para.lineBreakMode = .byTruncatingTail
+        for (i, t) in titles.enumerated() {
+            let r = tabRect(i)
+            let sel = i == selected
+            if sel {
+                Palette.tabActive.setFill()
+                NSBezierPath(roundedRect: NSRect(x: r.minX + 2, y: r.minY, width: r.width - 4, height: r.height + 10), xRadius: 9, yRadius: 9).fill()
+                Palette.gold.setFill()
+                NSBezierPath(roundedRect: NSRect(x: r.minX + 14, y: r.minY, width: r.width - 28, height: 2.5), xRadius: 1, yRadius: 1).fill()
+            } else if i + 1 < titles.count && i + 1 != selected {
+                Palette.dim.withAlphaComponent(0.35).setFill()
+                NSRect(x: r.maxX - 0.5, y: r.minY + 10, width: 1, height: r.height - 20).fill()
+            }
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: sel ? Palette.text : Palette.dim, .paragraphStyle: para]
+            let showClose = tabW >= 70
+            let tr = NSRect(x: r.minX + 14, y: r.minY + (r.height - 16) / 2, width: r.width - (showClose ? 46 : 28), height: 16)
+            (t as NSString).draw(in: tr, withAttributes: attrs)
+            if showClose {
+                let c = closeRect(i)
+                ("✕" as NSString).draw(at: NSPoint(x: c.minX + 4, y: c.minY + 1), withAttributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.dim])
+            }
+        }
+        ("+" as NSString).draw(at: NSPoint(x: plusRect().minX + 6, y: plusRect().minY - 1),
+                               withAttributes: [.font: NSFont.systemFont(ofSize: 20, weight: .light), .foregroundColor: Palette.dim])
+    }
+
+    func hit(_ p: NSPoint) -> Int? { titles.indices.first { tabRect($0).contains(p) } }
+
+    override func mouseDown(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        if let i = hit(p) {
+            if tabW >= 70 && closeRect(i).insetBy(dx: -3, dy: -3).contains(p) { onClose?(i) } else { onSelect?(i) }
+        } else if plusRect().insetBy(dx: -4, dy: -4).contains(p) { onNew?() }
+        else if e.clickCount == 2 { onNew?() }
+    }
+    override func rightMouseDown(with e: NSEvent) {
+        if let i = hit(convert(e.locationInWindow, from: nil)) { onContext?(i, e) }
+    }
+    override func otherMouseDown(with e: NSEvent) {
+        if e.buttonNumber == 2, let i = hit(convert(e.locationInWindow, from: nil)) { onClose?(i) }
+    }
+}
+
+final class FlippedView: NSView { override var isFlipped: Bool { true } }
+
+final class RootView: NSView {
+    weak var owner: BrowserController?
+    override var isFlipped: Bool { true }
+    override func resizeSubviews(withOldSize o: NSSize) { super.resizeSubviews(withOldSize: o); owner?.layoutAll() }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); owner?.applyColors() }
+}
+
+// MARK: Tab model
+final class Tab {
+    let webView: WKWebView
+    var pendingURL: URL?
+    var title = "নতুন ট্যাব"
+    var shownURL: String?       // overrides the address bar (blocked pages)
+    var obs: [NSKeyValueObservation] = []
+    init(_ w: WKWebView) { webView = w }
+}
+
+/// Avoids the retain cycle WKUserContentController -> handler.
+final class WeakHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ t: WKScriptMessageHandler) { target = t }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { target?.userContentController(c, didReceive: m) }
+}
+
+// MARK: Window controller
+final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate, NSTextFieldDelegate {
+    let window: NSWindow
+    let root = RootView()
+    let tabBar = TabBarView()
+    let toolbar = FlippedView()
+    let container = FlippedView()
+    let progress = NSView()
+    let findBar = FlippedView()
+    let findField = NSTextField()
+    let addressPill = FlippedView()
+    let address = NSTextField()
+    let chip = NSTextField(labelWithString: "")
+    var backBtn: NSButton!, fwdBtn: NSButton!, reloadBtn: NSButton!, homeBtn: NSButton!, starBtn: NSButton!
+    var tabs: [Tab] = []
+    var selected = 0
+    var closed: [URL] = []
+    var onClose: ((BrowserController) -> Void)?
+    var progressFraction: CGFloat = 0
+    var downloadDests: [ObjectIdentifier: URL] = [:]
+
+    var current: Tab? { tabs.indices.contains(selected) ? tabs[selected] : nil }
+
+    init(restore: Bool) {
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        super.init()
+        window.title = "Islamic Browser"
+        window.minSize = NSSize(width: 640, height: 420)
+        window.delegate = self
+        window.isReleasedWhenClosed = false
+        window.center()
+        root.owner = self
+        window.contentView = root
+        buildChrome()
+        PrayerManager.shared.onChange = { [weak self] in self?.updateChip() }
+        if restore, Store.settings.RestoreTabs, let s = Store.loadSession() {
+            for (i, t) in s.tabs.enumerated() {
+                let url = (t["Url"] as? String).flatMap(URL.init(string:))
+                let tab = addTab(url: url, select: false, lazy: i != s.selected)
+                tab.title = (t["Title"] as? String) ?? tab.title
+            }
+            select(min(max(s.selected, 0), tabs.count - 1))
+        } else {
+            addTab(url: nil)
+        }
+        updateChip()
+    }
+
+    func showWindow() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); layoutAll() }
+
+    // MARK: Chrome
+    func symbol(_ name: String, _ sel: Selector) -> NSButton {
+        let b = NSButton(image: NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage(), target: self, action: sel)
+        b.isBordered = false; b.imagePosition = .imageOnly; b.contentTintColor = Palette.text
+        b.bezelStyle = .regularSquare
+        return b
+    }
+
+    func buildChrome() {
+        root.addSubview(container); root.addSubview(findBar); root.addSubview(toolbar); root.addSubview(tabBar); root.addSubview(progress)
+        tabBar.onSelect = { [weak self] in self?.select($0) }
+        tabBar.onClose = { [weak self] in self?.closeTab($0) }
+        tabBar.onNew = { [weak self] in self?.addTab(url: nil) }
+        tabBar.onContext = { [weak self] i, e in self?.tabMenu(i, e) }
+
+        backBtn = symbol("chevron.left", #selector(goBack)); fwdBtn = symbol("chevron.right", #selector(goForward))
+        reloadBtn = symbol("arrow.clockwise", #selector(reloadOrStop)); homeBtn = symbol("house", #selector(goHome))
+        starBtn = symbol("star", #selector(starClicked))
+        [backBtn, fwdBtn, reloadBtn, homeBtn, starBtn].forEach { toolbar.addSubview($0!) }
+
+        addressPill.wantsLayer = true; addressPill.layer?.cornerRadius = 16
+        toolbar.addSubview(addressPill)
+        address.isBordered = false; address.drawsBackground = false; address.focusRingType = .none
+        address.font = .systemFont(ofSize: 13); address.placeholderString = "সার্চ করুন বা ঠিকানা লিখুন"
+        address.target = self; address.action = #selector(addressEntered); address.delegate = self
+        address.lineBreakMode = .byTruncatingTail; address.cell?.isScrollable = true
+        addressPill.addSubview(address)
+
+        chip.font = .systemFont(ofSize: 11.5, weight: .semibold); chip.alignment = .center
+        chip.wantsLayer = true; chip.layer?.cornerRadius = 15; chip.textColor = Palette.green
+        toolbar.addSubview(chip)
+
+        progress.wantsLayer = true; progress.isHidden = true
+        findBar.isHidden = true
+        findField.placeholderString = "পেজে খুঁজুন..."; findField.target = self; findField.action = #selector(findNext)
+        findBar.addSubview(findField)
+        for (i, (sym, sel)) in [("chevron.up", #selector(findPrev)), ("chevron.down", #selector(findNext)), ("xmark", #selector(hideFind))].enumerated() {
+            let b = symbol(sym, sel); b.tag = 100 + i; findBar.addSubview(b)
+        }
+        applyColors()
+    }
+
+    func applyColors() {
+        root.effectiveAppearance.performAsCurrentDrawingAppearance {
+            root.wantsLayer = true
+            toolbar.wantsLayer = true; toolbar.layer?.backgroundColor = Palette.toolbar.cgColor
+            findBar.wantsLayer = true; findBar.layer?.backgroundColor = Palette.toolbar.cgColor
+            addressPill.layer?.backgroundColor = Palette.field.cgColor
+            chip.layer?.backgroundColor = Palette.green.withAlphaComponent(0.16).cgColor
+            progress.layer?.backgroundColor = Palette.gold.cgColor
+        }
+        address.textColor = Palette.text
+        [backBtn, fwdBtn, reloadBtn, homeBtn].forEach { $0?.contentTintColor = Palette.text }
+        tabBar.needsDisplay = true
+    }
+
+    func layoutAll() {
+        let w = root.bounds.width, h = root.bounds.height
+        tabBar.frame = NSRect(x: 0, y: 0, width: w, height: 40)
+        toolbar.frame = NSRect(x: 0, y: 40, width: w, height: 46)
+        var y: CGFloat = 86
+        findBar.frame = NSRect(x: 0, y: y, width: w, height: 34)
+        if !findBar.isHidden {
+            y += 34
+            findField.frame = NSRect(x: 12, y: 5, width: 260, height: 24)
+            for (i, tag) in [100, 101, 102].enumerated() { findBar.viewWithTag(tag)?.frame = NSRect(x: 282 + CGFloat(i) * 32, y: 2, width: 30, height: 30) }
+        }
+        container.frame = NSRect(x: 0, y: y, width: w, height: max(0, h - y))
+        progress.frame = NSRect(x: 0, y: 84, width: w * progressFraction, height: 2)
+
+        var x: CGFloat = 12
+        for b in [backBtn!, fwdBtn!, reloadBtn!, homeBtn!] { b.frame = NSRect(x: x, y: 8, width: 30, height: 30); x += 34 }
+        starBtn.frame = NSRect(x: w - 44, y: 8, width: 30, height: 30)
+        var right = w - 52
+        chip.isHidden = !Store.settings.Chip
+        if Store.settings.Chip { chip.frame = NSRect(x: right - 240, y: 8, width: 240, height: 30); right -= 250 }
+        addressPill.frame = NSRect(x: x + 6, y: 7, width: max(120, right - x - 6), height: 32)
+        address.frame = NSRect(x: 16, y: 6, width: addressPill.frame.width - 32, height: 20)
+        tabBar.needsDisplay = true
+    }
+
+    func updateChip() { chip.stringValue = PrayerManager.shared.chipText; layoutAll() }
+
+    func updateChrome() {
+        guard let t = current else { return }
+        let wv = t.webView
+        backBtn.isEnabled = wv.canGoBack; fwdBtn.isEnabled = wv.canGoForward
+        backBtn.alphaValue = wv.canGoBack ? 1 : 0.35; fwdBtn.alphaValue = wv.canGoForward ? 1 : 0.35
+        reloadBtn.image = NSImage(systemSymbolName: wv.isLoading ? "xmark" : "arrow.clockwise", accessibilityDescription: nil)
+        if address.currentEditor() == nil {
+            if let s = t.shownURL { address.stringValue = s }
+            else if let u = wv.url ?? t.pendingURL, u.scheme != Pages.scheme { address.stringValue = u.absoluteString }
+            else { address.stringValue = "" }
+        }
+        let url = (wv.url ?? t.pendingURL)?.absoluteString ?? ""
+        let marked = Store.bookmarks.contains { $0["Url"] == url }
+        starBtn.image = NSImage(systemSymbolName: marked ? "star.fill" : "star", accessibilityDescription: nil)
+        starBtn.contentTintColor = marked ? Palette.gold : Palette.text
+        progressFraction = wv.isLoading ? CGFloat(max(0.06, wv.estimatedProgress)) : 0
+        progress.isHidden = !wv.isLoading
+        window.title = t.title.isEmpty ? "Islamic Browser" : t.title
+        tabBar.titles = tabs.map { $0.title.isEmpty ? "নতুন ট্যাব" : $0.title }
+        tabBar.selected = selected
+        layoutAll()
+    }
+
+    // MARK: Tabs
+    func makeWebView() -> WKWebView {
+        let c = WKWebViewConfiguration()
+        c.setURLSchemeHandler(PagesHandler(), forURLScheme: Pages.scheme)
+        c.applicationNameForUserAgent = "Version/17.0 Safari/605.1.15"
+        let u = c.userContentController
+        u.addUserScript(WKUserScript(source: Pages.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        u.add(WeakHandler(self), name: "ib")
+        if Store.settings.Blocker, let r = Blocker.adRules { u.add(r) }
+        let w = WKWebView(frame: .zero, configuration: c)
+        w.navigationDelegate = self; w.uiDelegate = self
+        w.allowsBackForwardNavigationGestures = true
+        w.autoresizingMask = [.width, .height]
+        return w
+    }
+
+    @discardableResult
+    func addTab(url: URL?, select sel: Bool = true, lazy: Bool = false, at index: Int? = nil) -> Tab {
+        let tab = Tab(makeWebView())
+        let target = url ?? Pages.home
+        if lazy { tab.pendingURL = target } else { tab.webView.load(URLRequest(url: target)) }
+        tab.obs = [
+            tab.webView.observe(\.title) { [weak self, weak tab] w, _ in
+                guard let self, let tab, let t = w.title, !t.isEmpty else { return }
+                tab.title = t; self.updateChrome()
+            },
+            tab.webView.observe(\.url) { [weak self] _, _ in self?.updateChrome() },
+            tab.webView.observe(\.estimatedProgress) { [weak self] _, _ in self?.updateChrome() },
+            tab.webView.observe(\.isLoading) { [weak self] _, _ in self?.updateChrome() },
+            tab.webView.observe(\.canGoBack) { [weak self] _, _ in self?.updateChrome() },
+        ]
+        if let i = index, i <= tabs.count { tabs.insert(tab, at: i) } else { tabs.append(tab) }
+        if sel { select(tabs.firstIndex { $0 === tab }!) } else { updateChrome() }
+        if sel && url == nil { focusAddress() }
+        return tab
+    }
+
+    func select(_ i: Int) {
+        guard tabs.indices.contains(i) else { return }
+        container.subviews.forEach { $0.removeFromSuperview() }
+        selected = i
+        let t = tabs[i]
+        t.webView.frame = container.bounds
+        container.addSubview(t.webView)
+        if let p = t.pendingURL { t.pendingURL = nil; t.webView.load(URLRequest(url: p)) }
+        window.makeFirstResponder(t.webView)
+        updateChrome(); saveSession()
+    }
+
+    func closeTab(_ i: Int) {
+        guard tabs.indices.contains(i) else { return }
+        let t = tabs[i]
+        if let u = t.webView.url ?? t.pendingURL, u.scheme != Pages.scheme { closed.append(u) }
+        t.webView.stopLoading()
+        t.webView.configuration.userContentController.removeScriptMessageHandler(forName: "ib")
+        t.webView.removeFromSuperview()
+        tabs.remove(at: i)
+        if tabs.isEmpty { window.close(); return }
+        select(min(i, tabs.count - 1))
+    }
+    func closeCurrent() { closeTab(selected) }
+    func reopenClosed() { if let u = closed.popLast() { addTab(url: u) } }
+    func cycleTab(_ d: Int) { guard !tabs.isEmpty else { return }; select((selected + d + tabs.count) % tabs.count) }
+
+    func tabMenu(_ i: Int, _ e: NSEvent) {
+        let m = NSMenu()
+        func add(_ t: String, _ f: @escaping () -> Void) { m.addItem(ClosureItem(t, f)) }
+        add("রিলোড") { [weak self] in self?.tabs[safe: i]?.webView.reload() }
+        add("ডুপ্লিকেট") { [weak self] in
+            guard let self, let u = self.tabs[safe: i]?.webView.url else { return }
+            self.addTab(url: u, at: i + 1)
+        }
+        m.addItem(.separator())
+        add("ট্যাব বন্ধ করুন") { [weak self] in self?.closeTab(i) }
+        add("অন্য ট্যাব বন্ধ করুন") { [weak self] in
+            guard let self, let keep = self.tabs[safe: i] else { return }
+            for j in self.tabs.indices.reversed() where self.tabs[j] !== keep { self.closeTab(j) }
+        }
+        add("ডানদিকের ট্যাব বন্ধ করুন") { [weak self] in
+            guard let self else { return }
+            while self.tabs.count > i + 1 { self.closeTab(self.tabs.count - 1) }
+        }
+        NSMenu.popUpContextMenu(m, with: e, for: tabBar)
+    }
+
+    // MARK: Session
+    func saveSession() {
+        guard !tabs.isEmpty else { return }
+        let arr: [[String: Any]] = tabs.compactMap { t in
+            guard let u = t.webView.url ?? t.pendingURL else { return nil }
+            return ["Url": u.absoluteString, "Title": t.title, "Pinned": false]
+        }
+        Store.saveSession(tabs: arr, selected: min(selected, max(arr.count - 1, 0)))
+    }
+
+    // MARK: Actions
+    @objc func goBack() { current?.webView.goBack() }
+    @objc func goForward() { current?.webView.goForward() }
+    @objc func reloadOrStop() { guard let w = current?.webView else { return }; if w.isLoading { w.stopLoading() } else { w.reload() } }
+    @objc func goHome() { current?.webView.load(URLRequest(url: Pages.home)) }
+    @objc func starClicked() { toggleBookmark() }
+    func focusAddress() { window.makeFirstResponder(address); address.selectText(nil) }
+    func zoom(_ d: CGFloat) {
+        guard let w = current?.webView else { return }
+        w.pageZoom = d == 0 ? 1 : min(3, max(0.3, w.pageZoom + d))
+    }
+    func toggleBookmark() {
+        guard let t = current, let u = t.webView.url?.absoluteString, t.webView.url?.scheme != Pages.scheme else { return }
+        if let i = Store.bookmarks.firstIndex(where: { $0["Url"] == u }) { Store.bookmarks.remove(at: i) }
+        else { Store.bookmarks.insert(["Title": t.title, "Url": u], at: 0) }
+        Store.saveBookmarks(); updateChrome()
+    }
+
+    @objc func addressEntered() {
+        let s = address.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty, let w = current?.webView else { return }
+        current?.shownURL = nil
+        w.load(URLRequest(url: resolve(s)))
+        window.makeFirstResponder(w)
+    }
+    func resolve(_ s: String) -> URL {
+        if s.contains("://"), let u = URL(string: s) { return u }
+        let looksHost = !s.contains(" ") && (s.contains(".") || s.hasPrefix("localhost"))
+        if looksHost {
+            let local = s.hasPrefix("localhost") || (s.first?.isNumber ?? false)
+            if let u = URL(string: (local ? "http://" : "https://") + s) { return u }
+        }
+        return URL(string: Store.searchURL(s))!
+    }
+    func control(_ c: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        if sel == #selector(NSResponder.cancelOperation(_:)), c === address {
+            window.makeFirstResponder(current?.webView); updateChrome(); return true
+        }
+        return false
+    }
+
+    // Find in page
+    func showFind() { findBar.isHidden = false; layoutAll(); window.makeFirstResponder(findField) }
+    @objc func hideFind() { findBar.isHidden = true; layoutAll(); window.makeFirstResponder(current?.webView) }
+    func runFind(backwards: Bool) {
+        let q = findField.stringValue; guard !q.isEmpty, let w = current?.webView else { return }
+        let cfg = WKFindConfiguration(); cfg.backwards = backwards; cfg.wraps = true; cfg.caseSensitive = false
+        w.find(q, configuration: cfg) { _ in }
+    }
+    @objc func findNext() { runFind(backwards: false) }
+    @objc func findPrev() { runFind(backwards: true) }
+
+    // MARK: Window
+    func windowWillClose(_ n: Notification) {
+        saveSession()
+        tabs.forEach { $0.webView.stopLoading(); $0.webView.configuration.userContentController.removeScriptMessageHandler(forName: "ib") }
+        onClose?(self)
+    }
+    func windowDidResize(_ n: Notification) { layoutAll() }
+
+    // MARK: Messages from our own pages
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.securityOrigin.protocol == Pages.scheme, let d = m.body as? [String: Any], let type = d["type"] as? String,
+              let wv = m.webView else { return }
+        func reply(_ o: Any) {
+            guard let data = try? JSONSerialization.data(withJSONObject: o), let s = String(data: data, encoding: .utf8) else { return }
+            wv.evaluateJavaScript("window.__ibRecv(\(s))", completionHandler: nil)
+        }
+        switch type {
+        case "getSettings": reply(Store.settings.dict)
+        case "set":
+            guard let k = d["key"] as? String, let v = d["value"] else { return }
+            Store.settings.set(k, v); Store.saveSettings()
+            if k == "Theme" { (NSApp.delegate as? AppDelegate)?.applyTheme() }
+            if k == "Chip" { layoutAll() }
+            if k == "Method" { Task { await PrayerManager.shared.refresh() } }
+        case "search":
+            if let q = d["q"] as? String, let u = URL(string: Store.searchURL(q)) { wv.load(URLRequest(url: u)) }
+        case "go":
+            if let s = d["url"] as? String, let u = URL(string: s), ["http", "https"].contains(u.scheme ?? "") { wv.load(URLRequest(url: u)) }
+        case "suggest":
+            let q = (d["q"] as? String) ?? "", id = (d["id"] as? Int) ?? 0
+            Task { let s = await Pages.suggestions(for: q); await MainActor.run { reply(["suggestions": s, "id": id]) } }
+        case "getHistory": reply(["history": Array(Store.history.reversed().prefix(500))])
+        case "deleteHistory": if let u = d["url"] as? String { Store.history.removeAll { $0["Url"] == u }; Store.saveHistory() }
+        case "clearHistory": Store.history.removeAll(); Store.saveHistory()
+        case "clearData":
+            WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {
+                Store.history.removeAll(); Store.saveHistory()
+                reply(["done": "clear"])
+            }
+        default: break
+        }
+    }
+
+    // MARK: Navigation
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let tab = tabs.first { $0.webView === w }
+        if let u = a.request.url, a.targetFrame?.isMainFrame ?? true, let host = u.host, ["http", "https"].contains(u.scheme ?? ""), Blocker.isHaram(host) {
+            decisionHandler(.cancel)
+            tab?.shownURL = u.absoluteString
+            w.loadHTMLString(Blocker.page, baseURL: URL(string: "https://blocked.invalid/"))
+            return
+        }
+        if a.targetFrame?.isMainFrame ?? false { tab?.shownURL = nil }
+        decisionHandler(a.shouldPerformDownload ? .download : .allow)
+    }
+    func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        decisionHandler(r.canShowMIMEType ? .allow : .download)
+    }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        guard let t = tabs.first(where: { $0.webView === w }), let u = w.url, ["http", "https"].contains(u.scheme ?? ""), t.shownURL == nil else { return }
+        Store.addHistory(title: w.title ?? "", url: u.absoluteString)
+        saveSession()
+    }
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { showError(w, e) }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { showError(w, e) }
+    func showError(_ w: WKWebView, _ e: Error) {
+        let ns = e as NSError
+        if ns.code == NSURLErrorCancelled || ns.code == 102 { return }
+        let msg = ns.localizedDescription.replacingOccurrences(of: "<", with: "&lt;")
+        w.loadHTMLString("<!doctype html><meta charset=utf-8><body style=\"font-family:-apple-system;text-align:center;padding-top:15vh;color:#888\"><h2>পেজ লোড করা যায়নি</h2><p>\(msg)</p></body>", baseURL: nil)
+    }
+
+    // Downloads
+    func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
+    func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
+    func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        var dest = dir.appendingPathComponent(suggestedFilename); var n = 1
+        let base = dest.deletingPathExtension().lastPathComponent, ext = dest.pathExtension
+        while FileManager.default.fileExists(atPath: dest.path) {
+            dest = dir.appendingPathComponent(ext.isEmpty ? "\(base) (\(n))" : "\(base) (\(n)).\(ext)"); n += 1
+        }
+        downloadDests[ObjectIdentifier(d)] = dest
+        completionHandler(dest)
+    }
+    func downloadDidFinish(_ d: WKDownload) {
+        if let u = downloadDests.removeValue(forKey: ObjectIdentifier(d)) {
+            DistributedNotificationCenter.default().post(name: Notification.Name("com.apple.DownloadFileFinished"), object: u.path)
+            NSApp.requestUserAttention(.informationalRequest)
+        }
+    }
+    func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { downloadDests.removeValue(forKey: ObjectIdentifier(d)) }
+
+    // MARK: UI delegate
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url { addTab(url: u) }
+        return nil
+    }
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "ঠিক আছে"); a.beginSheetModal(for: window) { _ in completionHandler() }
+    }
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "ঠিক আছে"); a.addButton(withTitle: "বাতিল")
+        a.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
+    }
+    func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt p: String, defaultText: String?, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        let a = NSAlert(); a.messageText = p; a.addButton(withTitle: "ঠিক আছে"); a.addButton(withTitle: "বাতিল")
+        let tf = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24)); tf.stringValue = defaultText ?? ""; a.accessoryView = tf
+        a.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn ? tf.stringValue : nil) }
+    }
+    func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection; o.canChooseDirectories = p.allowsDirectories
+        o.beginSheetModal(for: window) { completionHandler($0 == .OK ? o.urls : nil) }
+    }
+}
+
+final class ClosureItem: NSMenuItem {
+    let fn: () -> Void
+    init(_ t: String, _ f: @escaping () -> Void) {
+        fn = f; super.init(title: t, action: #selector(run), keyEquivalent: ""); target = self
+    }
+    required init(coder: NSCoder) { fatalError() }
+    @objc func run() { fn() }
+}
+extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }

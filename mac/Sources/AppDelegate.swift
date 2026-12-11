@@ -1,0 +1,155 @@
+import Cocoa
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    var controllers: [BrowserController] = []
+    var pendingURLs: [URL] = []
+    var ready = false
+    let bookmarksMenu = NSMenu(title: "Bookmarks")
+
+    var active: BrowserController? {
+        if let c = NSApp.keyWindow?.delegate as? BrowserController { return c }
+        return controllers.first
+    }
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        Store.load()
+        applyTheme()
+        buildMenu()
+        Blocker.compileAdRules { [self] in
+            ready = true
+            let c = newWindow(restore: pendingURLs.isEmpty)
+            for u in pendingURLs { c.addTab(url: u) }
+            pendingURLs.removeAll()
+            PrayerManager.shared.start()
+        }
+    }
+
+    func applyTheme() {
+        switch Store.settings.Theme {
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        default: NSApp.appearance = nil
+        }
+    }
+
+    @discardableResult
+    func newWindow(restore: Bool = false) -> BrowserController {
+        let c = BrowserController(restore: restore)
+        controllers.append(c)
+        c.onClose = { [weak self] c in self?.controllers.removeAll { $0 === c } }
+        c.showWindow()
+        return c
+    }
+
+    func application(_ app: NSApplication, open urls: [URL]) {
+        let web = urls.filter { $0.scheme == "http" || $0.scheme == "https" || $0.isFileURL }
+        guard ready else { pendingURLs += web; return }
+        for u in web { (active ?? newWindow()).addTab(url: u) }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { newWindow(restore: false) }
+        return true
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationWillTerminate(_ n: Notification) { controllers.forEach { $0.saveSession() } }
+
+    // MARK: Menu
+    func item(_ title: String, _ sel: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = [.command]) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: sel, keyEquivalent: key)
+        i.keyEquivalentModifierMask = mods; i.target = self; return i
+    }
+    func sub(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+        let m = NSMenu(title: title); items.forEach { m.addItem($0) }
+        let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""); i.submenu = m; return i
+    }
+
+    func buildMenu() {
+        let main = NSMenu()
+        let appItems: [NSMenuItem] = [
+            item("Islamic Browser সম্পর্কে", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            .separator(),
+            item("সেটিংস...", #selector(openSettings), ","),
+            .separator(),
+            item("Islamic Browser লুকান", #selector(NSApplication.hide(_:)), "h"),
+            item("বন্ধ করুন", #selector(NSApplication.terminate(_:)), "q"),
+        ]
+        appItems[0].target = NSApp; appItems[4].target = NSApp; appItems[5].target = NSApp
+        main.addItem(sub("Islamic Browser", appItems))
+
+        main.addItem(sub("ফাইল", [
+            item("নতুন ট্যাব", #selector(newTab), "t"),
+            item("নতুন উইন্ডো", #selector(newWin), "n"),
+            item("ট্যাব বন্ধ করুন", #selector(closeTab), "w"),
+            item("বন্ধ করা ট্যাব আবার খুলুন", #selector(reopenTab), "t", [.command, .shift]),
+            .separator(),
+            item("ঠিকানা বারে যান", #selector(focusAddress), "l"),
+        ]))
+        let edit: [NSMenuItem] = [
+            NSMenuItem(title: "কাট", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
+            NSMenuItem(title: "কপি", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+            NSMenuItem(title: "পেস্ট", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
+            NSMenuItem(title: "সব সিলেক্ট", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
+            .separator(),
+            item("পেজে খুঁজুন...", #selector(find), "f"),
+        ]
+        main.addItem(sub("এডিট", edit))
+        main.addItem(sub("ভিউ", [
+            item("রিলোড", #selector(reload), "r"),
+            item("জুম বাড়ান", #selector(zoomIn), "="),
+            item("জুম কমান", #selector(zoomOut), "-"),
+            item("আসল সাইজ", #selector(zoomReset), "0"),
+        ]))
+        main.addItem(sub("হিস্ট্রি", [
+            item("পেছনে", #selector(back), "["),
+            item("সামনে", #selector(forward), "]"),
+            item("হোম", #selector(goHome), "h", [.command, .shift]),
+            .separator(),
+            item("সব হিস্ট্রি দেখুন", #selector(openHistory), "y"),
+        ]))
+        bookmarksMenu.delegate = self
+        let bm = NSMenuItem(title: "বুকমার্ক", action: nil, keyEquivalent: ""); bm.submenu = bookmarksMenu
+        main.addItem(bm)
+        main.addItem(sub("উইন্ডো", [
+            item("মিনিমাইজ", #selector(NSWindow.miniaturize(_:)), "m"),
+            item("পরের ট্যাব", #selector(nextTab), "\t", [.control]),
+            item("আগের ট্যাব", #selector(prevTab), "\t", [.control, .shift]),
+        ]))
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = main.items.last?.submenu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === bookmarksMenu else { return }
+        menu.removeAllItems()
+        menu.addItem(item("এই পেজ বুকমার্ক করুন / সরান", #selector(toggleBookmark), "d"))
+        if !Store.bookmarks.isEmpty { menu.addItem(.separator()) }
+        for b in Store.bookmarks.prefix(40) {
+            let t = b["Title"].flatMap { $0.isEmpty ? nil : $0 } ?? b["Url"] ?? ""
+            let i = NSMenuItem(title: String(t.prefix(50)), action: #selector(openBookmark(_:)), keyEquivalent: "")
+            i.target = self; i.representedObject = b["Url"]; menu.addItem(i)
+        }
+    }
+
+    @objc func newTab() { active?.addTab(url: nil) }
+    @objc func newWin() { newWindow(restore: false) }
+    @objc func closeTab() { active?.closeCurrent() }
+    @objc func reopenTab() { active?.reopenClosed() }
+    @objc func focusAddress() { active?.focusAddress() }
+    @objc func find() { active?.showFind() }
+    @objc func reload() { active?.current?.webView.reload() }
+    @objc func zoomIn() { active?.zoom(0.1) }
+    @objc func zoomOut() { active?.zoom(-0.1) }
+    @objc func zoomReset() { active?.zoom(0) }
+    @objc func back() { active?.current?.webView.goBack() }
+    @objc func forward() { active?.current?.webView.goForward() }
+    @objc func goHome() { active?.current?.webView.load(URLRequest(url: Pages.home)) }
+    @objc func openHistory() { active?.addTab(url: Pages.url("history.html")) }
+    @objc func openSettings() { (active ?? newWindow()).addTab(url: Pages.url("settings.html")) }
+    @objc func toggleBookmark() { active?.toggleBookmark() }
+    @objc func nextTab() { active?.cycleTab(1) }
+    @objc func prevTab() { active?.cycleTab(-1) }
+    @objc func openBookmark(_ s: NSMenuItem) {
+        if let u = (s.representedObject as? String).flatMap(URL.init(string:)) { active?.addTab(url: u) }
+    }
+}
