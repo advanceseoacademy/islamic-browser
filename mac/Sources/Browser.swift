@@ -24,7 +24,7 @@ enum Palette {
 
 // MARK: Tab bar (custom drawn)
 final class TabBarView: NSView {
-    struct Item { var title: String; var pinned: Bool; var muted: Bool }
+    struct Item { var title: String; var pinned: Bool; var muted: Bool; var icon: NSImage? = nil }
     var items: [Item] = [] { didSet { needsDisplay = true } }
     var selected = 0 { didSet { needsDisplay = true } }
     var onSelect: ((Int) -> Void)?, onClose: ((Int) -> Void)?, onNew: (() -> Void)?
@@ -70,6 +70,13 @@ final class TabBarView: NSView {
                 NSRect(x: r.maxX - 0.5, y: r.minY + 10, width: 1, height: r.height - 20).fill()
             }
             if it.pinned {
+                if let ic = it.icon {
+                    ic.draw(in: NSRect(x: r.midX - 9, y: r.minY + (r.height - 18) / 2 + 1, width: 18, height: 18), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                    if it.muted, let g = TabBarView.glyph("speaker.slash.fill", Palette.gold, 9) {
+                        g.draw(in: NSRect(x: r.midX + 3, y: r.maxY - 16, width: g.size.width, height: g.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                    }
+                    continue
+                }
                 // icon-only: first letter in a green disc
                 let d = NSRect(x: r.midX - 11, y: r.minY + (r.height - 22) / 2 + 1, width: 22, height: 22)
                 Palette.green.setFill(); NSBezierPath(ovalIn: d).fill()
@@ -84,11 +91,14 @@ final class TabBarView: NSView {
             }
             let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: sel ? Palette.text : Palette.dim, .paragraphStyle: para]
             let showClose = normalW >= 70
-            var tw = r.width - (showClose ? 46 : 28)
+            var tw = r.width - (showClose ? 66 : 48)
             if it.muted { tw -= 18 }
-            (it.title as NSString).draw(in: NSRect(x: r.minX + 14, y: r.minY + (r.height - 16) / 2, width: tw, height: 16), withAttributes: attrs)
+            let iconRect = NSRect(x: r.minX + 14, y: r.minY + (r.height - 16) / 2 + 1, width: 16, height: 16)
+            if let ic = it.icon { ic.draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil) }
+            else if let g = TabBarView.glyph("globe", Palette.dim, 12) { g.draw(in: NSRect(x: iconRect.minX + 1, y: iconRect.minY + 1, width: g.size.width, height: g.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil) }
+            (it.title as NSString).draw(in: NSRect(x: r.minX + 36, y: r.minY + (r.height - 16) / 2, width: tw, height: 16), withAttributes: attrs)
             if it.muted, let g = TabBarView.glyph("speaker.slash.fill", Palette.gold) {
-                g.draw(in: NSRect(x: r.minX + 14 + tw + 2, y: r.midY - g.size.height / 2 + 2, width: g.size.width, height: g.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                g.draw(in: NSRect(x: r.minX + 36 + tw + 2, y: r.midY - g.size.height / 2 + 2, width: g.size.width, height: g.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             }
             if showClose {
                 let c = closeRect(i)
@@ -176,6 +186,7 @@ final class Tab {
     var pendingURL: URL?
     var pinned = false
     var muted = false
+    var favicon: NSImage?
     var title = "নতুন ট্যাব"
     var shownURL: String?       // overrides the address bar (blocked pages)
     var obs: [NSKeyValueObservation] = []
@@ -240,6 +251,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
                 let tab = addTab(url: url, select: false, lazy: i != s.selected)
                 tab.title = (t["Title"] as? String) ?? tab.title
                 tab.pinned = (t["Pinned"] as? Bool) ?? false
+                tab.favicon = Favicons.cached(for: url)
             }
             select(min(max(s.selected, 0), tabs.count - 1))
         } else {
@@ -381,7 +393,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         progressFraction = wv.isLoading ? CGFloat(max(0.06, wv.estimatedProgress)) : 0
         progress.isHidden = !wv.isLoading
         window.title = t.title.isEmpty ? "Islamic Browser" : t.title
-        tabBar.items = tabs.map { .init(title: $0.title.isEmpty ? "নতুন ট্যাব" : $0.title, pinned: $0.pinned, muted: $0.muted) }
+        tabBar.items = tabs.map { .init(title: $0.title.isEmpty ? "নতুন ট্যাব" : $0.title, pinned: $0.pinned, muted: $0.muted, icon: $0.favicon) }
         tabBar.selected = selected
         layoutAll()
     }
@@ -751,7 +763,14 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         decisionHandler(r.canShowMIMEType ? .allow : .download)
     }
+    func refreshFavicon(_ t: Tab) {
+        Task { [weak self] in
+            let img = await Favicons.fetch(for: t.webView)
+            await MainActor.run { if let img { t.favicon = img; self?.updateChrome() } }
+        }
+    }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        if let t = tabs.first(where: { $0.webView === w }) { refreshFavicon(t) }
         guard let t = tabs.first(where: { $0.webView === w }), let u = w.url, ["http", "https"].contains(u.scheme ?? ""), t.shownURL == nil else { return }
         Store.addHistory(title: w.title ?? "", url: u.absoluteString)
         if t.muted { applyMute(t) }

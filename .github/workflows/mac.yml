@@ -56,6 +56,15 @@ jobs:
           IB_TEST_MOVE=1 IB_TEST_TABS="https://example.com,https://www.wikipedia.org" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app8.log" 2>&1 &
           sleep 18
           screencapture -x "$RUNNER_TEMP/shot10.png" || true
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
+          export IB_DATA_ROOT="$RUNNER_TEMP/d11"; rm -rf "$IB_DATA_ROOT"
+          IB_TEST_PIN=1 IB_TEST_TABS="https://www.wikipedia.org,https://github.com,https://www.python.org" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app9.log" 2>&1 &
+          sleep 25
+          screencapture -x "$RUNNER_TEMP/shot11.png" || true
+          pkill -f IslamicBrowser || true; sleep 3
+          "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app10.log" 2>&1 &
+          sleep 7
+          screencapture -x "$RUNNER_TEMP/shot12.png" || true
           echo "---- app3.log"; cat "$RUNNER_TEMP/app3.log" | head -20
           echo "---- app.log"; head -c 4000 "$RUNNER_TEMP/app.log"
           pgrep -fl IslamicBrowser || echo "NOT RUNNING"
