@@ -4,7 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var controllers: [BrowserController] = []
     var pendingURLs: [URL] = []
     var ready = false
-    let bookmarksMenu = NSMenu(title: "Bookmarks")
+    let bookmarksMenu = NSMenu(title: "বুকমার্ক")
 
     var active: BrowserController? {
         if let c = NSApp.keyWindow?.delegate as? BrowserController { return c }

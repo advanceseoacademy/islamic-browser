@@ -121,7 +121,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     let findField = NSTextField()
     let addressPill = FlippedView()
     let address = NSTextField()
-    let chip = NSTextField(labelWithString: "")
+    let chip = NSButton(title: "", target: nil, action: nil)
     var backBtn: NSButton!, fwdBtn: NSButton!, reloadBtn: NSButton!, homeBtn: NSButton!, starBtn: NSButton!
     var tabs: [Tab] = []
     var selected = 0
@@ -140,6 +140,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         window.minSize = NSSize(width: 640, height: 420)
         window.delegate = self
         window.isReleasedWhenClosed = false
+        if let vf = NSScreen.main?.visibleFrame { window.setContentSize(NSSize(width: min(1280, vf.width - 40), height: min(820, vf.height - 60))) }
         window.center()
         root.owner = self
         window.contentView = root
@@ -188,8 +189,8 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         address.lineBreakMode = .byTruncatingTail; address.cell?.isScrollable = true
         addressPill.addSubview(address)
 
-        chip.font = .systemFont(ofSize: 11.5, weight: .semibold); chip.alignment = .center
-        chip.wantsLayer = true; chip.layer?.cornerRadius = 15; chip.textColor = Palette.green
+        chip.isBordered = false; chip.bezelStyle = .regularSquare; chip.refusesFirstResponder = true
+        chip.wantsLayer = true; chip.layer?.cornerRadius = 15
         toolbar.addSubview(chip)
 
         progress.wantsLayer = true; progress.isHidden = true
@@ -241,7 +242,11 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         tabBar.needsDisplay = true
     }
 
-    func updateChip() { chip.stringValue = PrayerManager.shared.chipText; layoutAll() }
+    func updateChip() {
+        chip.attributedTitle = NSAttributedString(string: PrayerManager.shared.chipText, attributes: [
+            .font: NSFont.systemFont(ofSize: 11.5, weight: .semibold), .foregroundColor: Palette.green])
+        layoutAll()
+    }
 
     func updateChrome() {
         guard let t = current else { return }

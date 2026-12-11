@@ -18,6 +18,10 @@ jobs:
           open "mac/dist/Islamic Browser.app"
           sleep 12
           screencapture -x "$RUNNER_TEMP/shot1.png" || true
+          open -a "mac/dist/Islamic Browser.app" "https://bet365.com"; sleep 6
+          screencapture -x "$RUNNER_TEMP/shot2.png" || true
+          open -a "mac/dist/Islamic Browser.app" "https://example.com"; sleep 8
+          screencapture -x "$RUNNER_TEMP/shot3.png" || true
           pgrep -fl IslamicBrowser || echo "NOT RUNNING"
           cp "$RUNNER_TEMP"/shot*.png mac/dist/ || true
         continue-on-error: true
