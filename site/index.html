@@ -48,6 +48,16 @@ summary{cursor:pointer;font-weight:600}details p{margin:10px 0 0;color:var(--mu)
 .final{background:linear-gradient(160deg,#071f17,#0b3d2e 55%,#14705a);color:#fff;text-align:center}
 .final h2{color:#fff}
 footer{background:#071f17;color:#9fc1b4;text-align:center;padding:26px 0;font-size:14px}footer a{color:#cfe6dc}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#modal.open{display:flex}
+.box{background:#fff;color:var(--tx);border-radius:20px;max-width:520px;width:100%;padding:30px 28px;position:relative;box-shadow:0 20px 70px #0008;animation:pop .25s}
+@keyframes pop{from{transform:scale(.94);opacity:0}}
+.box h3{margin:0 0 4px;font-size:22px}.box .x{position:absolute;right:14px;top:10px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--mu)}
+.box ol{padding-left:0;list-style:none;margin:18px 0}.box li{display:flex;gap:12px;margin-bottom:12px;align-items:flex-start}
+.box li i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--g2);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:14px}
+.bar{height:6px;border-radius:6px;background:#dbe8e1;overflow:hidden;margin:14px 0}.bar b{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--g2),var(--gold));animation:mv 1.2s infinite ease-in-out}
+@keyframes mv{0%{margin-left:-40%}100%{margin-left:100%}}
+.osnote{display:none;margin-top:12px;font-size:14px;background:#fff7dd;color:#5b4a00;border-radius:10px;padding:8px 14px;display:none}
 @media(max-width:760px){.two{grid-template-columns:1fr}nav a.l{display:none}}
 </style>
 </head>
@@ -109,9 +119,40 @@ footer{background:#071f17;color:#9fc1b4;text-align:center;padding:26px 0;font-si
 
 <footer><div class="wrap">Islamic Browser · <a href="https://github.com/advanceseoacademy/islamic-browser">GitHub</a> · <a href="https://github.com/advanceseoacademy/islamic-browser/releases">সব ভার্সন</a></div></footer>
 
+<div id="modal" role="dialog" aria-modal="true"><div class="box">
+<button class="x" aria-label="বন্ধ" onclick="closeM()">✕</button>
+<h3>🕌 ডাউনলোড শুরু হয়েছে</h3>
+<div class="bar"><b></b></div>
+<p style="margin:0;color:var(--mu)">কয়েক সেকেন্ডের মধ্যে <b>IslamicBrowser-win-Setup.exe</b> ডাউনলোড হতে শুরু করবে।</p>
+<ol>
+<li><i>১</i><span>ব্রাউজারের ডাউনলোড তালিকা থেকে <b>IslamicBrowser-win-Setup.exe</b> খুলুন।</span></li>
+<li><i>২</i><span>“Windows protected your PC” এলে <b>More info → Run anyway</b> চাপুন।</span></li>
+<li><i>৩</i><span>ইনস্টল শেষে Islamic Browser নিজে থেকেই খুলবে। বিসমিল্লাহ!</span></li></ol>
+<p style="font-size:14px;color:var(--mu);margin:0">ডাউনলোড শুরু না হলে <a id="retry" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe">এখানে ক্লিক করুন</a>।</p>
+</div></div>
+
 <script>
+const DL='https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe';
+const modal=document.getElementById('modal');
+function closeM(){modal.classList.remove('open')}
+modal.addEventListener('click',e=>{if(e.target===modal)closeM()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+// Chrome-style: download starts immediately and a "download started" box explains the next steps
+document.querySelectorAll('a[href$="Setup.exe"]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>modal.classList.add('open'),250)));
+// OS detection
+const ua=navigator.userAgent;let osTxt='Windows 10 / 11 (64-bit)',warn='';
+if(/Android/i.test(ua)){warn='আপনি Android ব্যবহার করছেন — Islamic Browser এখন শুধু Windows কম্পিউটারের জন্য।'}
+else if(/iPhone|iPad|iPod/i.test(ua)){warn='আপনি iOS ব্যবহার করছেন — Islamic Browser এখন শুধু Windows কম্পিউটারের জন্য।'}
+else if(/Mac OS X|Macintosh/i.test(ua)){warn='আপনি macOS ব্যবহার করছেন — Islamic Browser এখন শুধু Windows এর জন্য।'}
+else if(/Linux|X11|CrOS/i.test(ua)&&!/Windows/i.test(ua)){warn='আপনি Linux ব্যবহার করছেন — Islamic Browser এখন শুধু Windows এর জন্য।'}
+else if(/Windows NT (5|6\.[0-1])/i.test(ua)){warn='আপনার Windows ভার্সন পুরোনো। Windows 10 বা 11 লাগবে।'}
+let sizeTxt='';
+function showVer(){const v=document.getElementById('ver');v.textContent=window._ver+osTxt+(sizeTxt?' · ইনস্টলার '+sizeTxt:'')}
+window._ver='';
+if(warn){const d=document.createElement('div');d.className='osnote';d.style.display='block';d.textContent=warn;document.querySelector('.hero .cta').after(d)}
 // show the latest released version next to the download button
 fetch('https://api.github.com/repos/advanceseoacademy/islamic-browser/releases/latest')
- .then(r=>r.json()).then(j=>{if(j.tag_name){document.getElementById('ver').textContent='সর্বশেষ ভার্সন '+j.tag_name+' · Windows 10 / 11 (64-bit)'}}).catch(()=>{});
+ .then(r=>r.json()).then(j=>{if(j.tag_name){window._ver='সর্বশেষ ভার্সন '+j.tag_name+' · ';
+  const a=(j.assets||[]).find(x=>x.name==='IslamicBrowser-win-Setup.exe');if(a)sizeTxt=(a.size/1048576).toFixed(1)+' MB';showVer()}}).catch(()=>{});
 </script>
 </body></html>
