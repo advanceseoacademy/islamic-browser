@@ -16,6 +16,7 @@ static class Blocker
     };
     static readonly string[] HostKeywords = { "porn", "xxx", "sexcam", "hentai", "casino", "betting", "nudes" };
 
+    public static bool Enabled = true;
     public static HashSet<string> Allowed = new(StringComparer.OrdinalIgnoreCase);
 
     static bool Match(string host, string[] list) =>
@@ -23,11 +24,11 @@ static class Blocker
 
     public static bool IsHaram(string host)
     {
-        if (Allowed.Contains(host)) return false;
+        if (!Enabled || Allowed.Contains(host)) return false;
         return Match(host, BlockedDomains) || HostKeywords.Any(k => host.Contains(k, StringComparison.OrdinalIgnoreCase));
     }
 
-    public static bool IsAd(string host) => Match(host, AdDomains);
+    public static bool IsAd(string host) => Enabled && Match(host, AdDomains);
 
     public const string BlockedPage = """
 <!doctype html><meta charset=utf-8><title>Blocked</title>

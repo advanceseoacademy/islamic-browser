@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="bn"><head><meta charset="utf-8"><title>ইসলামিক হোম</title>
+<html lang="bn"><head><meta charset="utf-8"><title>ইসলামিক হোম</title><link rel="icon" href="logo.png">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Nirmala UI,sans-serif;background:#f3f7f4;color:#13322a}
 header{background:linear-gradient(135deg,#0b3d2e,#14705a);color:#fff;padding:28px 20px;text-align:center}
@@ -20,8 +20,10 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 #needle{position:absolute;left:50%;top:50%;width:6px;height:62px;margin-left:-3px;margin-top:-62px;background:#0b6b52;border-radius:3px;transform-origin:50% 100%}
 #needle::after{content:"🕋";position:absolute;top:-22px;left:-8px;font-size:20px}
 .c{text-align:center}
+@media(prefers-color-scheme:dark){body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.card h2{color:#4fc3a1}.pt{border-color:#244036}.pt.n{background:#1d3a2f}.links a{background:#1d3a2f;color:#d7e8e0}.links a:hover{background:#27503f}form input{background:#fff}}
+.card{transition:transform .15s}.card:hover{transform:translateY(-2px)}
 </style></head><body>
-<header><h1>🕌 بسم الله الرحمن الرحيم</h1><div class="d" id="date"></div>
+<header><img src="logo.png" alt="" width="72" height="72" style="border-radius:16px;box-shadow:0 4px 14px #0006"><h1>🕌 بسم الله الرحمن الرحيم</h1><div class="d" id="date"></div>
 <form action="https://duckduckgo.com/"><input name="q" placeholder="সার্চ করুন বা ঠিকানা লিখুন..." autofocus><button>খুঁজুন</button></form></header>
 <main>
 <div class="card"><h2>📖 আজকের আয়াত</h2><div class="ar" id="ayah"></div><p id="ayahbn"></p><small id="ayahref"></small></div>

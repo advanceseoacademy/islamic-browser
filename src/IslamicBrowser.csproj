@@ -5,6 +5,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>IslamicBrowser</AssemblyName>
     <RootNamespace>IslamicBrowser</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
@@ -17,5 +18,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="home.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
