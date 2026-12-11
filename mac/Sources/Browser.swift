@@ -85,6 +85,51 @@ final class TabBarView: NSView {
 
 final class FlippedView: NSView { override var isFlipped: Bool { true } }
 
+/// Dropdown under the address bar (past searches, history, bookmarks, live suggestions).
+final class SuggestView: NSView {
+    struct Row { var text: String; var value: String; var kind: String }   // kind: T typed search, G go-to, S suggestion, H history, B bookmark
+    static let rowH: CGFloat = 32
+    var rows: [Row] = [] { didSet { needsDisplay = true } }
+    var selected = -1 { didSet { needsDisplay = true } }
+    var onPick: ((Row) -> Void)?
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { false }
+
+    static func icon(_ kind: String) -> NSImage? {
+        let name = ["S": "magnifyingglass", "T": "magnifyingglass", "G": "globe", "H": "clock", "B": "star"][kind] ?? "magnifyingglass"
+        guard let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 12, weight: .regular)) else { return nil }
+        return NSImage(size: img.size, flipped: false) { r in img.draw(in: r); Palette.dim.set(); r.fill(using: .sourceAtop); return true }
+    }
+
+    override func draw(_ dirty: NSRect) {
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 14, yRadius: 14)
+        Palette.tabActive.setFill(); path.fill()
+        Palette.dim.withAlphaComponent(0.4).setStroke(); path.lineWidth = 1; path.stroke()
+        let para = NSMutableParagraphStyle(); para.lineBreakMode = .byTruncatingTail
+        for (i, row) in rows.enumerated() {
+            let rr = NSRect(x: 6, y: 6 + CGFloat(i) * SuggestView.rowH, width: bounds.width - 12, height: SuggestView.rowH)
+            if i == selected { Palette.field.setFill(); NSBezierPath(roundedRect: rr, xRadius: 8, yRadius: 8).fill() }
+            if let ic = SuggestView.icon(row.kind) {
+                ic.draw(in: NSRect(x: rr.minX + 10, y: rr.midY - ic.size.height / 2, width: ic.size.width, height: ic.size.height),
+                        from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            }
+            let hasSub = row.kind == "H" || row.kind == "B"
+            let tw = hasSub ? (rr.width - 44) * 0.55 : rr.width - 44
+            (row.text as NSString).draw(in: NSRect(x: rr.minX + 36, y: rr.midY - 8, width: tw, height: 17),
+                withAttributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: Palette.text, .paragraphStyle: para])
+            if hasSub {
+                (row.value as NSString).draw(in: NSRect(x: rr.minX + 36 + tw + 10, y: rr.midY - 7, width: rr.width - 44 - tw - 10, height: 15),
+                    withAttributes: [.font: NSFont.systemFont(ofSize: 11.5), .foregroundColor: Palette.dim, .paragraphStyle: para])
+            }
+        }
+    }
+    override func mouseDown(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        let i = Int((p.y - 6) / SuggestView.rowH)
+        if rows.indices.contains(i) { onPick?(rows[i]) }
+    }
+}
+
 final class RootView: NSView {
     weak var owner: BrowserController?
     override var isFlipped: Bool { true }
@@ -129,6 +174,10 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     var onClose: ((BrowserController) -> Void)?
     var progressFraction: CGFloat = 0
     var downloadDests: [ObjectIdentifier: URL] = [:]
+    let suggest = SuggestView()
+    var typed = ""
+    var suggestTask: Task<Void, Never>?
+    var sid = 0
 
     var current: Tab? { tabs.indices.contains(selected) ? tabs[selected] : nil }
 
@@ -157,6 +206,13 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             addTab(url: nil)
         }
         updateChip()
+        if let q = ProcessInfo.processInfo.environment["IB_TEST_SUGGEST"] {   // CI screenshot hook
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                guard let self else { return }
+                self.window.makeFirstResponder(self.address); self.address.stringValue = q; self.typed = q; self.scheduleSuggest()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.moveSel(2) }
+            }
+        }
     }
 
     func showWindow() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); layoutAll() }
@@ -200,6 +256,11 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         for (i, (sym, sel)) in [("chevron.up", #selector(findPrev)), ("chevron.down", #selector(findNext)), ("xmark", #selector(hideFind))].enumerated() {
             let b = symbol(sym, sel); b.tag = 100 + i; findBar.addSubview(b)
         }
+        root.addSubview(suggest); suggest.isHidden = true
+        suggest.onPick = { [weak self] r in
+            guard let self else { return }
+            self.address.stringValue = r.value; self.hideSuggest(); self.addressEntered()
+        }
         applyColors()
     }
 
@@ -241,6 +302,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         addressPill.frame = NSRect(x: x + 6, y: 7, width: max(120, right - x - 6), height: 32)
         address.frame = NSRect(x: 16, y: 6, width: addressPill.frame.width - 32, height: 20)
         tabBar.needsDisplay = true
+        positionSuggest()
     }
 
     func updateChip() {
@@ -311,6 +373,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
 
     func select(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
+        hideSuggest()
         container.subviews.forEach { $0.removeFromSuperview() }
         selected = i
         let t = tabs[i]
@@ -387,6 +450,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
 
     @objc func addressEntered() {
         let s = address.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        hideSuggest()
         guard !s.isEmpty, let w = current?.webView else { return }
         current?.shownURL = nil
         w.load(URLRequest(url: resolve(s)))
@@ -402,10 +466,66 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         return URL(string: Store.searchURL(s))!
     }
     func control(_ c: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        if c === address, !suggest.isHidden {
+            if sel == #selector(NSResponder.moveDown(_:)) { moveSel(1); return true }
+            if sel == #selector(NSResponder.moveUp(_:)) { moveSel(-1); return true }
+            if sel == #selector(NSResponder.cancelOperation(_:)) { address.stringValue = typed; hideSuggest(); return true }
+        }
         if sel == #selector(NSResponder.cancelOperation(_:)), c === address {
             window.makeFirstResponder(current?.webView); updateChrome(); return true
         }
         return false
+    }
+
+    // MARK: Address bar suggestions
+    func controlTextDidChange(_ n: Notification) {
+        guard (n.object as? NSTextField) === address else { return }
+        typed = address.stringValue; scheduleSuggest()
+    }
+    func controlTextDidEndEditing(_ n: Notification) {
+        if (n.object as? NSTextField) === address { hideSuggest() }
+    }
+    func typedRow(_ q: String) -> SuggestView.Row {
+        let urlLike = q.contains("://") || (!q.contains(" ") && q.contains("."))
+        return .init(text: q, value: q, kind: urlLike ? "G" : "T")
+    }
+    func scheduleSuggest() {
+        suggestTask?.cancel()
+        let q = typed.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { hideSuggest(); return }
+        sid += 1; let my = sid
+        showSuggest([typedRow(q)])
+        suggestTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            if Task.isCancelled { return }
+            let res = await Pages.suggestions(for: q)
+            await MainActor.run {
+                guard let self, self.sid == my, self.address.currentEditor() != nil else { return }
+                var rows = [self.typedRow(q)]
+                for r in res {
+                    let kind = r["kind"] ?? "S"
+                    let value = kind == "S" ? (r["text"] ?? "") : (r["url"] ?? "")
+                    if value.isEmpty || value.lowercased() == q.lowercased() { continue }
+                    rows.append(.init(text: r["text"] ?? value, value: value, kind: kind))
+                }
+                self.showSuggest(rows)
+            }
+        }
+    }
+    func showSuggest(_ rows: [SuggestView.Row]) { suggest.rows = rows; suggest.selected = -1; suggest.isHidden = false; positionSuggest() }
+    func hideSuggest() { suggestTask?.cancel(); sid += 1; suggest.isHidden = true }
+    func positionSuggest() {
+        guard !suggest.isHidden else { return }
+        suggest.frame = NSRect(x: addressPill.frame.minX, y: toolbar.frame.maxY - 2, width: addressPill.frame.width,
+                               height: CGFloat(suggest.rows.count) * SuggestView.rowH + 12)
+    }
+    func moveSel(_ d: Int) {
+        let n = suggest.rows.count; guard n > 0 else { return }
+        var i = suggest.selected + d
+        if i < -1 { i = n - 1 } else if i >= n { i = -1 }
+        suggest.selected = i
+        address.stringValue = i >= 0 ? suggest.rows[i].value : typed
+        (address.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: address.stringValue.count, length: 0))
     }
 
     // Find in page

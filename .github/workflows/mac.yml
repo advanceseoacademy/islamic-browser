@@ -23,6 +23,10 @@ jobs:
           screencapture -x "$RUNNER_TEMP/shot2.png" || true
           open -a "$APP" "https://example.com" || true; sleep 8
           screencapture -x "$RUNNER_TEMP/shot3.png" || true
+          pkill -f IslamicBrowser || true; sleep 3
+          IB_TEST_SUGGEST="gmail" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app2.log" 2>&1 &
+          sleep 14
+          screencapture -x "$RUNNER_TEMP/shot4.png" || true
           echo "---- app.log"; head -c 4000 "$RUNNER_TEMP/app.log"
           pgrep -fl IslamicBrowser || echo "NOT RUNNING"
           cp "$RUNNER_TEMP"/shot*.png mac/dist/ || true
