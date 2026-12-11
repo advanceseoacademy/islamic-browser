@@ -1,0 +1,43 @@
+using Velopack;
+using Velopack.Sources;
+
+namespace IslamicBrowser;
+
+/// Checks for a new version in the background and applies it on next restart.
+static class Updater
+{
+    // Where releases are published. Either a GitHub repo URL (Releases) or any web folder / local folder.
+    // Override without rebuilding: set env var ISLAMIC_BROWSER_UPDATE_URL.
+    const string DefaultSource = "https://github.com/advanceseoacademy/islamic-browser";
+
+    static IUpdateSource CreateSource()
+    {
+        var src = Environment.GetEnvironmentVariable("ISLAMIC_BROWSER_UPDATE_URL") ?? DefaultSource;
+        return src.Contains("github.com", StringComparison.OrdinalIgnoreCase)
+            ? new GithubSource(src, null, false)
+            : new SimpleWebSource(src);
+    }
+
+    /// Returns the new version string if an update was downloaded and is ready, else null.
+    public static async Task<string?> CheckAsync()
+    {
+        try
+        {
+            var mgr = new UpdateManager(CreateSource());
+            if (!mgr.IsInstalled) return null;            // running from dev folder
+            var info = await mgr.CheckForUpdatesAsync();
+            if (info == null) return null;
+            await mgr.DownloadUpdatesAsync(info);
+            _pending = (mgr, info);
+            return info.TargetFullRelease.Version.ToString();
+        }
+        catch { return null; }                            // offline etc. — ignore silently
+    }
+
+    static (UpdateManager, UpdateInfo)? _pending;
+
+    public static void ApplyAndRestart()
+    {
+        if (_pending is { } p) p.Item1.ApplyUpdatesAndRestart(p.Item2);
+    }
+}

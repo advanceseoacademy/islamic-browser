@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><title>ইসলামিক হোম</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Nirmala UI,sans-serif;background:#f3f7f4;color:#13322a}
+header{background:linear-gradient(135deg,#0b3d2e,#14705a);color:#fff;padding:28px 20px;text-align:center}
+header h1{margin:0 0 6px;font-size:26px}header .d{opacity:.9}
+form{margin:18px auto 0;max-width:560px;display:flex;gap:6px}
+form input{flex:1;padding:12px 16px;border-radius:24px;border:0;font-size:16px}
+form button{padding:0 20px;border:0;border-radius:24px;background:#d4af37;font-weight:700;cursor:pointer}
+main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 8px #0001}
+.card h2{margin:0 0 10px;font-size:17px;color:#0b6b52}
+.ar{font-size:28px;direction:rtl;text-align:right;line-height:1.9;font-family:"Traditional Arabic","Amiri",serif}
+.pt{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}.pt.n{background:#e6f4ee;font-weight:700}
+.links{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.links a{display:block;padding:10px;border-radius:10px;background:#e6f4ee;color:#0b3d2e;text-decoration:none;text-align:center}
+.links a:hover{background:#cfe9dd}
+#compass{width:150px;height:150px;border:3px solid #0b6b52;border-radius:50%;margin:8px auto;position:relative}
+#compass::before{content:"N";position:absolute;top:2px;left:50%;transform:translateX(-50%);font-weight:700;color:#c00}
+#needle{position:absolute;left:50%;top:50%;width:6px;height:62px;margin-left:-3px;margin-top:-62px;background:#0b6b52;border-radius:3px;transform-origin:50% 100%}
+#needle::after{content:"🕋";position:absolute;top:-22px;left:-8px;font-size:20px}
+.c{text-align:center}
+</style></head><body>
+<header><h1>🕌 بسم الله الرحمن الرحيم</h1><div class="d" id="date"></div>
+<form action="https://duckduckgo.com/"><input name="q" placeholder="সার্চ করুন বা ঠিকানা লিখুন..." autofocus><button>খুঁজুন</button></form></header>
+<main>
+<div class="card"><h2>📖 আজকের আয়াত</h2><div class="ar" id="ayah"></div><p id="ayahbn"></p><small id="ayahref"></small></div>
+<div class="card"><h2>📜 আজকের হাদীস</h2><div class="ar" id="hadith"></div><p id="hadithbn"></p><small id="hadithref"></small></div>
+<div class="card"><h2>🕓 নামাজের সময় <small id="city"></small></h2><div id="times">লোড হচ্ছে...</div></div>
+<div class="card c"><h2>🧭 কিবলা দিক</h2><div id="compass"><div id="needle"></div></div><div id="qdeg">লোড হচ্ছে...</div><small>উত্তর (N) থেকে ঘড়ির কাঁটার দিকে কোণ</small></div>
+<div class="card"><h2>🔗 ইসলামিক সাইট</h2><div class="links">
+<a href="https://quran.com">কুরআন</a><a href="https://sunnah.com">সুন্নাহ.কম</a>
+<a href="https://islamqa.info/en">IslamQA</a><a href="https://muslimcentral.com">Muslim Central</a>
+<a href="https://www.islamhouse.com/bn">ইসলামহাউস</a><a href="https://hadithbd.com">হাদিস বিডি</a>
+<a href="https://www.youtube.com/@MercifulServant">Merciful Servant</a><a href="https://www.alim.org">Alim.org</a>
+</div></div>
+</main>
+<script>
+const ayat=[
+["فَإِنَّ مَعَ الْعُسْرِ يُسْرًا","নিশ্চয়ই কষ্টের সাথেই স্বস্তি আছে।","সূরা ইনশিরাহ ৯৪:৫"],
+["فَاذْكُرُونِي أَذْكُرْكُمْ","তোমরা আমাকে স্মরণ করো, আমি তোমাদের স্মরণ করব।","সূরা বাকারা ২:১৫২"],
+["أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ","জেনে রাখো, আল্লাহর স্মরণেই অন্তরসমূহ প্রশান্ত হয়।","সূরা রা'দ ১৩:২৮"],
+["لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا","আল্লাহ কাউকে তার সাধ্যের বাইরে দায়িত্ব দেন না।","সূরা বাকারা ২:২৮৬"],
+["وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ","যে আল্লাহর উপর ভরসা করে, তার জন্য তিনিই যথেষ্ট।","সূরা তালাক ৬৫:৩"],
+["لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ","আল্লাহর রহমত থেকে নিরাশ হয়ো না।","সূরা যুমার ৩৯:৫৩"]];
+const hadith=[
+["إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ","নিশ্চয়ই সমস্ত আমল নিয়তের উপর নির্ভরশীল।","বুখারী ১, মুসলিম ১৯০৭"],
+["الدِّينُ النَّصِيحَةُ","দ্বীন হলো কল্যাণ কামনা।","সহীহ মুসলিম ৫৫"],
+["خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ","তোমাদের মধ্যে সর্বোত্তম সে, যে কুরআন শেখে ও শেখায়।","সহীহ বুখারী ৫০২৭"]];
+const day=Math.floor(Date.now()/864e5);
+const a=ayat[day%ayat.length],h=hadith[day%hadith.length];
+ayah.textContent=a[0];ayahbn.textContent=a[1];ayahref.textContent=a[2];
+document.getElementById('hadith').textContent=h[0];hadithbn.textContent=h[1];hadithref.textContent=h[2];
+const now=new Date();
+date.textContent=now.toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+"  |  "+
+ new Intl.DateTimeFormat('bn-BD-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now);
+function qibla(lat,lon){const r=Math.PI/180,kl=21.4225*r,ko=39.8262*r,l=lat*r,dl=ko-lon*r;
+ return (Math.atan2(Math.sin(dl),Math.cos(l)*Math.tan(kl)-Math.sin(l)*Math.cos(dl))/r+360)%360;}
+(async()=>{let lat=23.8103,lon=90.4125,c="ঢাকা";
+ try{const j=await (await fetch('https://ipapi.co/json/')).json();lat=j.latitude;lon=j.longitude;c=j.city;}catch{}
+ const q=qibla(lat,lon);needle.style.transform=`rotate(${q}deg)`;qdeg.textContent=q.toFixed(1)+"° ("+c+")";
+ city.textContent="– "+c;
+ try{const j=await (await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=1&school=1`)).json();
+  const t=j.data.timings,bn={Fajr:"ফজর",Dhuhr:"যোহর",Asr:"আসর",Maghrib:"মাগরিব",Isha:"এশা"};
+  const m=x=>{const[a,b]=t[x].split(':');return a*60+ +b},nm=now.getHours()*60+now.getMinutes();
+  const nx=Object.keys(bn).find(k=>m(k)>nm)||"Fajr";
+  times.innerHTML=Object.keys(bn).map(k=>{const[a,b]=t[k].split(':');const h=a%12||12;
+   return `<div class="pt ${k==nx?'n':''}"><span>${bn[k]}</span><span>${h}:${b} ${a<12?'AM':'PM'}</span></div>`}).join('');
+ }catch{times.textContent="লোড করা যায়নি";}
+})();
+</script></body></html>
