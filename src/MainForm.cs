@@ -18,6 +18,7 @@ class MainForm : Form
 {
     const string HomeUrl = "https://islamic.home/home.html";
     const string HistoryUrl = "https://islamic.home/history.html";
+    const string ExtensionsUrl = "https://islamic.home/extensions.html";
     const string SettingsUrl = "https://islamic.home/settings.html";
     readonly List<BTab> tabs = new();
     readonly TabStrip strip = new() { Dock = DockStyle.Top };
@@ -102,7 +103,7 @@ class MainForm : Form
         Load += async (_, _) =>
         {
             var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IslamicBrowser", "WebView2");
-            env = await CoreWebView2Environment.CreateAsync(null, data);
+            env = await CoreWebView2Environment.CreateAsync(null, data, new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true });
             await AddTab(HomeUrl);
             clock.Tick += (_, _) => Tick();
             clock.Start();
@@ -306,6 +307,7 @@ class MainForm : Form
             new ToolStripSeparator(),
             MI(Theme.Dark ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন", () => BeginInvoke(() =>
             { Store.Settings.Theme = Theme.Dark ? "light" : "dark"; Store.SaveSettings(); ApplyTheme(); })),
+            MI("এক্সটেনশন", async () => await AddTab(ExtensionsUrl)),
             MI("সেটিংস", async () => await AddTab(SettingsUrl), "Ctrl+,"),
             MI("Islamic Browser সম্পর্কে", () => MessageBox.Show(this,
                 $"Islamic Browser\nভার্সন {Application.ProductVersion.Split('+')[0]}\n\nহালকা ও নিরাপদ ইসলামিক ব্রাউজার।", "সম্পর্কে", MessageBoxButtons.OK, MessageBoxIcon.Information)),
@@ -332,6 +334,19 @@ class MainForm : Form
         Cur.View.ZoomFactor = delta == 0 ? 1.0 : Math.Clamp(Cur.View.ZoomFactor + delta, 0.25, 5.0);
     }
 
+    // components bundled with the WebView2 runtime (PDF viewer, clipboard) — not user extensions
+    static readonly HashSet<string> BuiltInExtensions = new() { "dgiklkfkllikcanfonkcabmbdfmgleag", "mhjfbmdgcfjbbpaeojofohoefgiehjai" };
+
+    static async Task SendExtensions(CoreWebView2 core, string? error = null)
+    {
+        var list = await core.Profile.GetBrowserExtensionsAsync();
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        {
+            extensions = list.Where(x => !BuiltInExtensions.Contains(x.Id)).Select(x => new { id = x.Id, name = x.Name, enabled = x.IsEnabled }),
+            error
+        }));
+    }
+
     // messages from our own pages (home / settings)
     async void HandleMessage(CoreWebView2 core, string json)
     {
@@ -347,6 +362,31 @@ class MainForm : Form
                 case "deleteHistory":
                     var du = r.GetProperty("url").GetString(); Store.History.RemoveAll(h => h.Url == du); Store.SaveHistory(); break;
                 case "clearHistory": Store.History.Clear(); Store.SaveHistory(); break;
+                case "getExtensions": await SendExtensions(core); break;
+                case "addExtension":
+                {
+                    using var dlg = new FolderBrowserDialog { Description = "যে ফোল্ডারে manifest.json আছে সেটি বাছাই করুন", UseDescriptionForTitle = true };
+                    if (dlg.ShowDialog(this) != DialogResult.OK) { await SendExtensions(core); break; }
+                    if (!File.Exists(Path.Combine(dlg.SelectedPath, "manifest.json")))
+                    { await SendExtensions(core, "এই ফোল্ডারে manifest.json নেই। এক্সট্র্যাক্ট করা ফোল্ডারটি বাছাই করুন।"); break; }
+                    try { await core.Profile.AddBrowserExtensionAsync(dlg.SelectedPath); await SendExtensions(core); }
+                    catch (Exception ex) { await SendExtensions(core, "এক্সটেনশন যোগ করা যায়নি: " + ex.Message); }
+                    break;
+                }
+                case "toggleExtension":
+                {
+                    var id = r.GetProperty("id").GetString(); var on = r.GetProperty("enabled").GetBoolean();
+                    var ext = (await core.Profile.GetBrowserExtensionsAsync()).FirstOrDefault(x => x.Id == id);
+                    if (ext != null) await ext.EnableAsync(on);
+                    await SendExtensions(core); break;
+                }
+                case "removeExtension":
+                {
+                    var id = r.GetProperty("id").GetString();
+                    var ext = (await core.Profile.GetBrowserExtensionsAsync()).FirstOrDefault(x => x.Id == id);
+                    if (ext != null) await ext.RemoveAsync();
+                    await SendExtensions(core); break;
+                }
                 case "search": core.Navigate(Store.SearchUrl(r.GetProperty("q").GetString() ?? "")); break;
                 case "clearData":
                     await core.Profile.ClearBrowsingDataAsync();

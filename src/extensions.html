@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><title>এক্সটেনশন</title><link rel="icon" href="logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Nirmala UI,sans-serif;background:#f3f7f4;color:#13322a}
+header{background:linear-gradient(135deg,#0b3d2e,#14705a);color:#fff;padding:22px 28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header img{width:44px;height:44px;border-radius:10px}header h1{margin:0;font-size:22px;flex:1}
+header button{padding:10px 20px;border:0;border-radius:22px;background:#d4af37;font-weight:700;font-size:15px;cursor:pointer}
+main{max-width:760px;margin:22px auto;padding:0 16px}
+.card{background:#fff;border-radius:14px;box-shadow:0 2px 8px #0001;overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid #eef3f0}.row:last-child{border:0}
+.row .n{flex:1;min-width:0}.row b{display:block}.row small{color:#6b8279;word-break:break-all}
+.sw{position:relative;width:46px;height:26px;flex:none}.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#c3d2ca;border-radius:26px;cursor:pointer;transition:.2s}
+.sw span:before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:#14705a}.sw input:checked+span:before{transform:translateX(20px)}
+.rm{border:0;background:#fde8e6;color:#b3261e;border-radius:8px;padding:8px 14px;cursor:pointer}
+.empty{padding:40px;text-align:center;color:#6b8279}
+.info{background:#fff7dd;border:1px solid #ecd78a;border-radius:12px;padding:14px 18px;margin-bottom:18px;font-size:14px;color:#5b4a00}
+.err{background:#fde8e6;border:1px solid #f3b8b3;color:#8c1d18;border-radius:12px;padding:12px 18px;margin-bottom:18px;display:none}
+ol{margin:6px 0 0;padding-left:20px}
+@media(prefers-color-scheme:dark){body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.row{border-color:#244036}.row small,.empty{color:#8fb0a2}.info{background:#3a3210;border-color:#6b5a1a;color:#f1e3a6}.rm{background:#3a1f1d;color:#ff9a92}}
+</style></head><body>
+<header><img src="logo.png" alt=""><h1>এক্সটেনশন</h1><button id="add">＋ ফোল্ডার থেকে যোগ করুন</button></header>
+<main>
+<div class="err" id="err"></div>
+<div class="info"><b>কীভাবে যোগ করবেন:</b>
+<ol><li>এক্সটেনশনের সোর্স (zip) ডাউনলোড করে একটি ফোল্ডারে এক্সট্র্যাক্ট করুন। ফোল্ডারে <code>manifest.json</code> থাকতে হবে।</li>
+<li>উপরের বাটনে ক্লিক করে সেই ফোল্ডারটি বাছাই করুন।</li>
+<li>যোগ করার পর ফোল্ডারটি মুছবেন না বা সরাবেন না।</li></ol>
+⚠️ শুধু বিশ্বস্ত এক্সটেনশন যোগ করুন। এক্সটেনশন আপনার ভিজিট করা সাইটের তথ্য দেখতে পারে। Chrome Web Store থেকে সরাসরি ইনস্টল এখনো সমর্থিত নয়।</div>
+<div class="card" id="list"><div class="empty">লোড হচ্ছে...</div></div>
+</main>
+<script>
+const wv=window.chrome&&window.chrome.webview;
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(d){
+ const e=document.getElementById('err');e.style.display=d.error?'block':'none';e.textContent=d.error||'';
+ const l=document.getElementById('list');
+ if(!d.extensions.length){l.innerHTML='<div class="empty">কোনো এক্সটেনশন যোগ করা নেই</div>';return}
+ l.innerHTML=d.extensions.map(x=>`<div class="row" data-id="${esc(x.id)}"><div class="n"><b>${esc(x.name)}</b><small>${esc(x.id)}</small></div>
+ <label class="sw"><input type="checkbox" class="tg" ${x.enabled?'checked':''}><span></span></label><button class="rm">মুছুন</button></div>`).join('')}
+wv.addEventListener('message',e=>{if(e.data.extensions)render(e.data)});
+document.getElementById('add').onclick=()=>wv.postMessage({type:'addExtension'});
+document.getElementById('list').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;
+ if(e.target.classList.contains('rm')&&confirm('এই এক্সটেনশন মুছে ফেলবেন?'))wv.postMessage({type:'removeExtension',id:r.dataset.id})});
+document.getElementById('list').addEventListener('change',e=>{const r=e.target.closest('.row');
+ if(e.target.classList.contains('tg'))wv.postMessage({type:'toggleExtension',id:r.dataset.id,enabled:e.target.checked})});
+wv.postMessage({type:'getExtensions'});
+</script></body></html>
