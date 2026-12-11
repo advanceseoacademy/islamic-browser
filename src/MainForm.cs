@@ -76,7 +76,7 @@ class MainForm : Form
             else if (e.Alt && e.KeyCode == Keys.Left) Cur?.View.GoBack();
             else if (e.Alt && e.KeyCode == Keys.Right) Cur?.View.GoForward();
         };
-        FormClosed += (_, _) => tray.Dispose();
+        FormClosed += (_, _) => { tray.Dispose(); Updater.ApplyOnExit(); };
 
         Load += async (_, _) =>
         {

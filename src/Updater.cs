@@ -36,6 +36,13 @@ static class Updater
 
     static (UpdateManager, UpdateInfo)? _pending;
 
+    /// Installs the downloaded update after the app closes, so the next launch is the new version.
+    public static void ApplyOnExit()
+    {
+        try { if (_pending is { } p) p.Item1.WaitExitThenApplyUpdates(p.Item2.TargetFullRelease, true, false); }
+        catch { }
+    }
+
     public static void ApplyAndRestart()
     {
         if (_pending is { } p) p.Item1.ApplyUpdatesAndRestart(p.Item2);
