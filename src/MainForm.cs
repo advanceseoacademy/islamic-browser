@@ -22,7 +22,7 @@ class MainForm : Form
 
     public MainForm()
     {
-        Text = "Islamic Browser";
+        Text = "Islamic Browser v" + (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
         Size = new Size(1200, 780);
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
