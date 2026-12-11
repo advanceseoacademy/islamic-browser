@@ -487,7 +487,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         let cur = current, t = tabs[i]
         t.pinned.toggle()
         tabs.remove(at: i)
-        tabs.insert(t, at: tabs.filter { $0.pinned }.count - (t.pinned ? 1 : 0))
+        tabs.insert(t, at: tabs.filter { $0.pinned }.count)
         if let c = cur, let k = tabs.firstIndex(where: { $0 === c }) { selected = k }
         updateChrome(); saveSession()
     }

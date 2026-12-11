@@ -23,35 +23,35 @@ jobs:
           screencapture -x "$RUNNER_TEMP/shot2.png" || true
           open -a "$APP" "https://example.com" || true; sleep 8
           screencapture -x "$RUNNER_TEMP/shot3.png" || true
-          pkill -f IslamicBrowser || true; sleep 3
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
           IB_TEST_SUGGEST="gmail" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app2.log" 2>&1 &
           sleep 14
           screencapture -x "$RUNNER_TEMP/shot4.png" || true
-          pkill -f IslamicBrowser || true; sleep 3
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
           python3 -m http.server 8099 --bind 127.0.0.1 --directory mac/test >/dev/null 2>&1 &
           printf 'name,url,username,password,note\nExample,https://example.com/login,alice@mail.com,"p,ass""w0rd",\nBad,,x,y,\n' > "$RUNNER_TEMP/chrome.csv"
           export IB_SKIP_AUTH=1
           IB_TEST_SEED="http://127.0.0.1:8099|alice|pass123" IB_TEST_IMPORT_CSV="$RUNNER_TEMP/chrome.csv" IB_TEST_TABS="islamic://home/passwords.html" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app3.log" 2>&1 &
           sleep 14
           screencapture -x "$RUNNER_TEMP/shot5.png" || true
-          pkill -f IslamicBrowser || true; sleep 3
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
           IB_TEST_TABS="http://127.0.0.1:8099/fill.html" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app4.log" 2>&1 &
           sleep 14
           screencapture -x "$RUNNER_TEMP/shot6.png" || true
-          pkill -f IslamicBrowser || true; sleep 3
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
           IB_TEST_TABS="http://127.0.0.1:8099/save.html" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app5.log" 2>&1 &
           sleep 14
           screencapture -x "$RUNNER_TEMP/shot7.png" || true
-          pkill -f IslamicBrowser || true; sleep 3
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
           export IB_DATA_ROOT="$RUNNER_TEMP/d8"; rm -rf "$IB_DATA_ROOT"
           IB_TEST_PIN=1 IB_TEST_TABS="https://example.com,https://www.wikipedia.org,http://127.0.0.1:8099/fill.html" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app6.log" 2>&1 &
           sleep 16
           screencapture -x "$RUNNER_TEMP/shot8.png" || true
-          pkill -f IslamicBrowser || true; sleep 3
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
           "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app7.log" 2>&1 &
           sleep 14
           screencapture -x "$RUNNER_TEMP/shot9.png" || true
-          pkill -f IslamicBrowser || true; sleep 3
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
           export IB_DATA_ROOT="$RUNNER_TEMP/d10"; rm -rf "$IB_DATA_ROOT"
           IB_TEST_MOVE=1 IB_TEST_TABS="https://example.com,https://www.wikipedia.org" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app8.log" 2>&1 &
           sleep 18
