@@ -471,7 +471,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             w.loadHTMLString(Blocker.page, baseURL: URL(string: "https://blocked.invalid/"))
             return
         }
-        if a.targetFrame?.isMainFrame ?? false { tab?.shownURL = nil }
+        if (a.targetFrame?.isMainFrame ?? false), a.request.url?.host != "blocked.invalid" { tab?.shownURL = nil }
         decisionHandler(a.shouldPerformDownload ? .download : .allow)
     }
     func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
