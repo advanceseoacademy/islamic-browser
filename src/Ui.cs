@@ -5,16 +5,21 @@ namespace IslamicBrowser;
 
 static class Theme
 {
-    public static readonly Color Green = Color.FromArgb(0x0B, 0x3D, 0x2E);
-    public static readonly Color GreenLight = Color.FromArgb(0x1D, 0x62, 0x4D);
-    public static readonly Color Surface = Color.FromArgb(0xF7, 0xFA, 0xF8);
-    public static readonly Color Field = Color.FromArgb(0xE8, 0xF0, 0xEC);
-    public static readonly Color Hover = Color.FromArgb(0xDC, 0xEA, 0xE3);
-    public static readonly Color Press = Color.FromArgb(0xC9, 0xDD, 0xD3);
-    public static readonly Color Accent = Color.FromArgb(0x14, 0x70, 0x5A);
-    public static readonly Color Gold = Color.FromArgb(0xD4, 0xAF, 0x37);
-    public static readonly Color Text = Color.FromArgb(0x13, 0x32, 0x2A);
-    public static readonly Color Muted = Color.FromArgb(0x6B, 0x82, 0x79);
+    public static bool Dark;
+    static Color C(int r, int g, int b) => Color.FromArgb(r, g, b);
+    public static Color Green => Dark ? C(0x07, 0x1F, 0x17) : C(0x0B, 0x3D, 0x2E);
+    public static Color GreenLight => Dark ? C(0x14, 0x3A, 0x2E) : C(0x1D, 0x62, 0x4D);
+    public static Color Surface => Dark ? C(0x14, 0x1F, 0x1B) : C(0xF7, 0xFA, 0xF8);
+    public static Color Field => Dark ? C(0x22, 0x33, 0x2D) : C(0xE8, 0xF0, 0xEC);
+    public static Color FieldFocus => Dark ? C(0x2B, 0x40, 0x38) : Color.White;
+    public static Color Hover => Dark ? C(0x2A, 0x3E, 0x36) : C(0xDC, 0xEA, 0xE3);
+    public static Color Press => Dark ? C(0x35, 0x4E, 0x44) : C(0xC9, 0xDD, 0xD3);
+    public static Color Accent => Dark ? C(0x3F, 0xB5, 0x93) : C(0x14, 0x70, 0x5A);
+    public static Color Gold => C(0xD4, 0xAF, 0x37);
+    public static Color Text => Dark ? C(0xE3, 0xEF, 0xE9) : C(0x13, 0x32, 0x2A);
+    public static Color Muted => Dark ? C(0x8F, 0xB0, 0xA2) : C(0x6B, 0x82, 0x79);
+    public static Color Disabled => Dark ? C(0x55, 0x6B, 0x61) : C(0xB4, 0xC4, 0xBC);
+    public static Color MenuBg => Dark ? C(0x1B, 0x29, 0x23) : Color.White;
     public static readonly string IconFont =
         FontFamily.Families.Any(f => f.Name == "Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
 
@@ -141,13 +146,18 @@ class IconButton : Button
         Font = new Font(Theme.IconFont, 11f);
         UseCompatibleTextRendering = false;
     }
+    public void Recolor()
+    {
+        BackColor = Theme.Surface; ForeColor = Enabled ? Theme.Text : Theme.Disabled;
+        FlatAppearance.MouseOverBackColor = Theme.Hover; FlatAppearance.MouseDownBackColor = Theme.Press;
+    }
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
         Region?.Dispose();
         Region = new Region(Theme.Round(new Rectangle(0, 0, Width, Height), 8 * DeviceDpi / 96));
     }
-    protected override void OnEnabledChanged(EventArgs e) { ForeColor = Enabled ? Theme.Text : Color.FromArgb(0xB4, 0xC4, 0xBC); base.OnEnabledChanged(e); }
+    protected override void OnEnabledChanged(EventArgs e) { ForeColor = Enabled ? Theme.Text : Theme.Disabled; base.OnEnabledChanged(e); }
 }
 
 class AddressBox : Control
@@ -161,7 +171,7 @@ class AddressBox : Control
         SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         BackColor = Theme.Surface;
         Controls.Add(Input);
-        Input.Enter += (_, _) => { focused = true; Input.BackColor = Color.White; Invalidate(); BeginInvoke(() => Input.SelectAll()); };
+        Input.Enter += (_, _) => { focused = true; Input.BackColor = Theme.FieldFocus; Invalidate(); BeginInvoke(() => Input.SelectAll()); };
         Input.Leave += (_, _) => { focused = false; Input.BackColor = Theme.Field; Invalidate(); };
     }
     int S(int v) => v * DeviceDpi / 96;
@@ -183,7 +193,7 @@ class AddressBox : Control
         g.Clear(Theme.Surface);
         var r = new Rectangle(1, 1, Width - 3, Height - 3);
         using var p = Theme.Round(r, Height / 2 - 2);
-        using (var b = new SolidBrush(focused ? Color.White : Theme.Field)) g.FillPath(b, p);
+        using (var b = new SolidBrush(focused ? Theme.FieldFocus : Theme.Field)) g.FillPath(b, p);
         using (var pen = new Pen(focused ? Theme.Accent : Theme.Field, focused ? 2f : 1f)) g.DrawPath(pen, p);
         using var f = new Font(Theme.IconFont, 10f);
         TextRenderer.DrawText(g, Secure ? "\uE72E" : "\uE946", f, new Rectangle(S(10), 0, S(26), Height),
@@ -218,7 +228,7 @@ class ProgressLine : Control
     public ProgressLine() { DoubleBuffered = true; Height = 3; t.Tick += (_, _) => { x += Width / 70f + 1; if (x > Width) x = -Width * 0.35f; Invalidate(); }; }
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.Clear(Color.FromArgb(0xDC, 0xE6, 0xE1));
+        e.Graphics.Clear(Theme.Hover);
         if (!busy) return;
         using var b = new LinearGradientBrush(new RectangleF(x, 0, Width * 0.35f, Height), Theme.Accent, Theme.Gold, 0f);
         e.Graphics.FillRectangle(b, x, 0, Width * 0.35f, Height);

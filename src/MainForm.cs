@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Media;
 using System.Text.Json;
+using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -16,6 +17,7 @@ class BTab
 class MainForm : Form
 {
     const string HomeUrl = "https://islamic.home/home.html";
+    const string HistoryUrl = "https://islamic.home/history.html";
     const string SettingsUrl = "https://islamic.home/settings.html";
     readonly List<BTab> tabs = new();
     readonly TabStrip strip = new() { Dock = DockStyle.Top };
@@ -24,6 +26,9 @@ class MainForm : Form
     readonly Panel content = new() { Dock = DockStyle.Fill, BackColor = Color.White };
     readonly IconButton back = new("\uE72B"), fwd = new("\uE72A"), reload = new("\uE72C"), home = new("\uE80F"), menuBtn = new("\uE712"), starBtn = new("\uE734");
     readonly AddressBox address = new();
+    readonly Panel findBar = new() { Dock = DockStyle.Top, Visible = false };
+    readonly TextBox findBox = new() { BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 10.5f) };
+    readonly IconButton findPrev = new("\uE70E"), findNext = new("\uE70D"), findClose = new("\uE711");
     readonly Chip prayerChip = new() { Visible = false, Cursor = Cursors.Hand };
     readonly Chip updateChip = new() { Visible = false, Fill = Theme.Gold, Fore = Theme.Green, Cursor = Cursors.Hand };
     readonly ContextMenuStrip menu = new() { Font = new Font("Segoe UI", 10f), ShowImageMargin = false };
@@ -49,7 +54,7 @@ class MainForm : Form
 
         strip.Height = S(40);
         toolbar.Height = S(48);
-        Controls.Add(content); Controls.Add(progress); Controls.Add(toolbar); Controls.Add(strip);
+        Controls.Add(content); Controls.Add(findBar); Controls.Add(progress); Controls.Add(toolbar); Controls.Add(strip);
         foreach (Control c in new Control[] { back, fwd, reload, home, address, starBtn, prayerChip, updateChip, menuBtn }) toolbar.Controls.Add(c);
         toolbar.Resize += (_, _) => LayoutToolbar();
         LayoutToolbar();
@@ -70,27 +75,29 @@ class MainForm : Form
         BuildMenu();
         menuBtn.Click += (_, _) => menu.Show(menuBtn, new Point(menuBtn.Width - menu.Width, menuBtn.Height + S(4)), ToolStripDropDownDirection.BelowLeft);
 
-        KeyDown += async (_, e) =>
+        findBar.Height = S(40);
+        foreach (Control c in new Control[] { findBox, findPrev, findNext, findClose }) findBar.Controls.Add(c);
+        findBar.Resize += (_, _) =>
         {
-            if (e.Control && e.KeyCode == Keys.T) await AddTab(HomeUrl);
-            else if (e.Control && e.KeyCode == Keys.N) Process.Start(Application.ExecutablePath);
-            else if (e.Control && e.KeyCode == Keys.D) ToggleBookmark();
-            else if (e.Control && e.KeyCode == Keys.J) Cur?.View.CoreWebView2?.OpenDefaultDownloadDialog();
-            else if (e.Control && e.KeyCode == Keys.P) Cur?.View.CoreWebView2?.ShowPrintUI();
-            else if (e.Control && (e.KeyCode == Keys.Oemplus || e.KeyCode == Keys.Add)) Zoom(+0.1);
-            else if (e.Control && (e.KeyCode == Keys.OemMinus || e.KeyCode == Keys.Subtract)) Zoom(-0.1);
-            else if (e.Control && (e.KeyCode == Keys.D0 || e.KeyCode == Keys.NumPad0)) Zoom(0);
-            else if (e.Control && e.KeyCode == Keys.Oemcomma) await AddTab(SettingsUrl);
-            else if (e.KeyCode == Keys.F12) Cur?.View.CoreWebView2?.OpenDevToolsWindow();
-            else if (e.Control && e.KeyCode == Keys.W) CloseTab(strip.Selected);
-            else if (e.Control && e.KeyCode == Keys.L) { address.Input.Focus(); }
-            else if (e.Control && e.KeyCode == Keys.Tab && tabs.Count > 1)
-                Select((strip.Selected + (e.Shift ? tabs.Count - 1 : 1)) % tabs.Count);
-            else if (e.KeyCode == Keys.F5 || (e.Control && e.KeyCode == Keys.R)) Cur?.View.Reload();
-            else if (e.Alt && e.KeyCode == Keys.Left) Cur?.View.GoBack();
-            else if (e.Alt && e.KeyCode == Keys.Right) Cur?.View.GoForward();
+            findBox.SetBounds(S(14), (findBar.Height - findBox.Height) / 2, S(300), findBox.Height);
+            int x = findBox.Right + S(8), sz = S(32);
+            foreach (var b in new[] { findPrev, findNext, findClose }) { b.SetBounds(x, S(4), sz, sz); x += sz + S(2); }
         };
+        findBar.Paint += (_, e) => e.Graphics.DrawLine(new Pen(Theme.Hover), 0, findBar.Height - 1, findBar.Width, findBar.Height - 1);
+        findPrev.Click += (_, _) => DoFind(true);
+        findNext.Click += (_, _) => DoFind(false);
+        findClose.Click += (_, _) => CloseFind();
+        findBox.TextChanged += (_, _) => DoFind(false, true);
+        findBox.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter) { DoFind(e.Shift); e.SuppressKeyPress = true; }
+            else if (e.KeyCode == Keys.Escape) { CloseFind(); e.SuppressKeyPress = true; }
+        };
+
+        KeyDown += (_, e) => { if (Shortcut(e.KeyCode, e.Control, e.Shift, e.Alt)) e.Handled = e.SuppressKeyPress = true; };
         FormClosed += (_, _) => { tray.Dispose(); Updater.ApplyOnExit(); };
+
+        ApplyTheme();
 
         Load += async (_, _) =>
         {
@@ -120,19 +127,86 @@ class MainForm : Form
         address.SetBounds(x + S(6), S(7), Math.Max(S(120), right - x - S(6)), S(34));
     }
 
+    bool Shortcut(Keys k, bool ctrl, bool shift, bool alt)
+    {
+        if (ctrl && !alt)
+        {
+            switch (k)
+            {
+                case Keys.T: _ = AddTab(HomeUrl); return true;
+                case Keys.N: Process.Start(Application.ExecutablePath); return true;
+                case Keys.W: CloseTab(strip.Selected); return true;
+                case Keys.L: address.Input.Focus(); return true;
+                case Keys.D: ToggleBookmark(); return true;
+                case Keys.J: Cur?.View.CoreWebView2?.OpenDefaultDownloadDialog(); return true;
+                case Keys.P: Cur?.View.CoreWebView2?.ShowPrintUI(); return true;
+                case Keys.F: ShowFind(); return true;
+                case Keys.H: _ = AddTab(HistoryUrl); return true;
+                case Keys.R: Cur?.View.Reload(); return true;
+                case Keys.Oemplus: case Keys.Add: Zoom(+0.1); return true;
+                case Keys.OemMinus: case Keys.Subtract: Zoom(-0.1); return true;
+                case Keys.D0: case Keys.NumPad0: Zoom(0); return true;
+                case Keys.Oemcomma: _ = AddTab(SettingsUrl); return true;
+                case Keys.Tab when tabs.Count > 1: Select((strip.Selected + (shift ? tabs.Count - 1 : 1)) % tabs.Count); return true;
+            }
+        }
+        if (alt && k == Keys.Left) { Cur?.View.GoBack(); return true; }
+        if (alt && k == Keys.Right) { Cur?.View.GoForward(); return true; }
+        if (k == Keys.F5) { Cur?.View.Reload(); return true; }
+        if (k == Keys.F12) { Cur?.View.CoreWebView2?.OpenDevToolsWindow(); return true; }
+        if (k == Keys.Escape && findBar.Visible) { CloseFind(); return true; }
+        return false;
+    }
+
+    void ShowFind() { findBar.Visible = true; findBox.Focus(); findBox.SelectAll(); }
+    void CloseFind()
+    {
+        findBar.Visible = false;
+        _ = Cur?.View.CoreWebView2?.ExecuteScriptAsync("window.getSelection().removeAllRanges()");
+        Cur?.View.Focus();
+    }
+    void DoFind(bool backwards, bool fresh = false)
+    {
+        var core = Cur?.View.CoreWebView2; var t = findBox.Text;
+        if (core == null || t.Length == 0) return;
+        var js = (fresh ? "window.getSelection().removeAllRanges();" : "") +
+                 $"window.find({JsonSerializer.Serialize(t)},false,{(backwards ? "true" : "false")},true)";
+        _ = core.ExecuteScriptAsync(js);
+    }
+
+    static bool SystemDark() => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int v && v == 0;
+
+    void ApplyTheme()
+    {
+        var mode = Store.Settings.Theme;
+        Theme.Dark = mode == "dark" || (mode == "auto" && SystemDark());
+        BackColor = Theme.Green; strip.BackColor = Theme.Green;
+        toolbar.BackColor = Theme.Surface; findBar.BackColor = Theme.Surface; content.BackColor = Theme.Surface;
+        foreach (var b in new[] { back, fwd, reload, home, menuBtn, starBtn, findPrev, findNext, findClose }) b.Recolor();
+        address.Input.ForeColor = Theme.Text; address.Input.BackColor = Theme.Field; address.Invalidate();
+        findBox.BackColor = Theme.Field; findBox.ForeColor = Theme.Text;
+        if (prayers != null) Tick();
+        menu.Items.Clear(); BuildMenu();
+        if (IsHandleCreated) Theme.StyleTitleBar(Handle);
+        strip.Invalidate(); progress.Invalidate(); findBar.Invalidate();
+        var scheme = mode == "dark" ? CoreWebView2PreferredColorScheme.Dark : mode == "light" ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Auto;
+        foreach (var t in tabs) if (t.View.CoreWebView2 != null) t.View.CoreWebView2.Profile.PreferredColorScheme = scheme;
+        UpdateChrome();
+    }
+
     class MenuColors : ProfessionalColorTable
     {
         public override Color MenuItemSelected => Theme.Hover;
         public override Color MenuItemBorder => Theme.Hover;
         public override Color MenuItemSelectedGradientBegin => Theme.Hover;
         public override Color MenuItemSelectedGradientEnd => Theme.Hover;
-        public override Color MenuBorder => Color.FromArgb(0xCF, 0xDD, 0xD6);
-        public override Color ToolStripDropDownBackground => Color.White;
-        public override Color ImageMarginGradientBegin => Color.White;
-        public override Color ImageMarginGradientMiddle => Color.White;
-        public override Color ImageMarginGradientEnd => Color.White;
-        public override Color SeparatorDark => Color.FromArgb(0xE0, 0xEA, 0xE5);
-        public override Color SeparatorLight => Color.White;
+        public override Color MenuBorder => Theme.Press;
+        public override Color ToolStripDropDownBackground => Theme.MenuBg;
+        public override Color ImageMarginGradientBegin => Theme.MenuBg;
+        public override Color ImageMarginGradientMiddle => Theme.MenuBg;
+        public override Color ImageMarginGradientEnd => Theme.MenuBg;
+        public override Color SeparatorDark => Theme.Hover;
+        public override Color SeparatorLight => Theme.MenuBg;
     }
 
     ToolStripMenuItem MI(string text, Action act, string? keys = null)
@@ -145,7 +219,7 @@ class MainForm : Form
     void BuildMenu()
     {
         menu.Renderer = new ToolStripProfessionalRenderer(new MenuColors()) { RoundedEdges = false };
-        menu.BackColor = Color.White; menu.MinimumSize = new Size(S(280), 0);
+        menu.BackColor = Theme.MenuBg; menu.MinimumSize = new Size(S(280), 0);
 
         var bm = new ToolStripMenuItem("বুকমার্ক") { ForeColor = Theme.Text, Padding = new Padding(2, 6, 2, 6) };
         bm.DropDownOpening += (_, _) =>
@@ -162,6 +236,8 @@ class MainForm : Form
         hist.DropDownOpening += (_, _) =>
         {
             hist.DropDownItems.Clear();
+            hist.DropDownItems.Add(MI("সব হিস্ট্রি দেখুন", () => _ = AddTab(HistoryUrl), "Ctrl+H"));
+            hist.DropDownItems.Add(new ToolStripSeparator());
             foreach (var h in Enumerable.Reverse(Store.History).Take(15))
                 hist.DropDownItems.Add(MI(Short(h.Title.Length > 0 ? h.Title : h.Url, 40), () => Navigate(h.Url)));
             if (Store.History.Count == 0) hist.DropDownItems.Add(new ToolStripMenuItem("কোনো হিস্ট্রি নেই") { Enabled = false });
@@ -174,6 +250,7 @@ class MainForm : Form
         zoom.DropDownItems.Add(MI("ছোট করুন", () => Zoom(-0.1), "Ctrl -"));
         zoom.DropDownItems.Add(MI("রিসেট (১০০%)", () => Zoom(0), "Ctrl 0"));
 
+        bm.DropDown.BackColor = hist.DropDown.BackColor = zoom.DropDown.BackColor = Theme.MenuBg;
         menu.Items.AddRange(new ToolStripItem[]
         {
             MI("নতুন ট্যাব", async () => await AddTab(HomeUrl), "Ctrl+T"),
@@ -183,9 +260,12 @@ class MainForm : Form
             MI("ডাউনলোড", () => Cur?.View.CoreWebView2?.OpenDefaultDownloadDialog(), "Ctrl+J"),
             new ToolStripSeparator(),
             zoom,
+            MI("পেজে খুঁজুন...", ShowFind, "Ctrl+F"),
             MI("প্রিন্ট...", () => Cur?.View.CoreWebView2?.ShowPrintUI(), "Ctrl+P"),
             MI("ডেভেলপার টুলস", () => Cur?.View.CoreWebView2?.OpenDevToolsWindow(), "F12"),
             new ToolStripSeparator(),
+            MI(Theme.Dark ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন", () => BeginInvoke(() =>
+            { Store.Settings.Theme = Theme.Dark ? "light" : "dark"; Store.SaveSettings(); ApplyTheme(); })),
             MI("সেটিংস", async () => await AddTab(SettingsUrl), "Ctrl+,"),
             MI("Islamic Browser সম্পর্কে", () => MessageBox.Show(this,
                 $"Islamic Browser\nভার্সন {Application.ProductVersion.Split('+')[0]}\n\nহালকা ও নিরাপদ ইসলামিক ব্রাউজার।", "সম্পর্কে", MessageBoxButtons.OK, MessageBoxIcon.Information)),
@@ -222,6 +302,11 @@ class MainForm : Form
             switch (r.GetProperty("type").GetString())
             {
                 case "getSettings": core.PostWebMessageAsJson(JsonSerializer.Serialize(Store.Settings)); break;
+                case "getHistory":
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new { history = Enumerable.Reverse(Store.History).Take(500) })); break;
+                case "deleteHistory":
+                    var du = r.GetProperty("url").GetString(); Store.History.RemoveAll(h => h.Url == du); Store.SaveHistory(); break;
+                case "clearHistory": Store.History.Clear(); Store.SaveHistory(); break;
                 case "search": core.Navigate(Store.SearchUrl(r.GetProperty("q").GetString() ?? "")); break;
                 case "clearData":
                     await core.Profile.ClearBrowsingDataAsync();
@@ -234,6 +319,7 @@ class MainForm : Form
                     {
                         case "SearchEngine": st.SearchEngine = v.GetString() ?? "duckduckgo"; break;
                         case "Blocker": st.Blocker = v.GetBoolean(); Blocker.Enabled = st.Blocker; break;
+                        case "Theme": st.Theme = v.GetString() ?? "auto"; ApplyTheme(); break;
                         case "Azan": st.Azan = v.GetBoolean(); break;
                         case "Chip": st.Chip = v.GetBoolean(); LayoutToolbar(); break;
                         case "Method": st.Method = v.GetInt32(); _ = RefreshPrayers(); break;
@@ -285,6 +371,15 @@ class MainForm : Form
         Select(tabs.Count - 1);
         await tab.View.EnsureCoreWebView2Async(env);
         var core = tab.View.CoreWebView2;
+        var mode = Store.Settings.Theme;
+        core.Profile.PreferredColorScheme = mode == "dark" ? CoreWebView2PreferredColorScheme.Dark : mode == "light" ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Auto;
+        var ctl = typeof(WebView2).GetField("_coreWebView2Controller", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(tab.View) as CoreWebView2Controller;
+        if (ctl != null) ctl.AcceleratorKeyPressed += (_, e) =>
+        {
+            if (e.KeyEventKind != CoreWebView2KeyEventKind.KeyDown && e.KeyEventKind != CoreWebView2KeyEventKind.SystemKeyDown) return;
+            var m = ModifierKeys;
+            if (Shortcut((Keys)e.VirtualKey, (m & Keys.Control) != 0, (m & Keys.Shift) != 0, (m & Keys.Alt) != 0)) e.Handled = true;
+        };
 
         core.SetVirtualHostNameToFolderMapping("islamic.home", AppContext.BaseDirectory, CoreWebView2HostResourceAccessKind.Allow);
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);

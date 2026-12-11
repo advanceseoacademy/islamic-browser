@@ -12,6 +12,7 @@ class AppSettings
     public bool Azan { get; set; } = true;
     public bool Chip { get; set; } = true;
     public int Method { get; set; } = 1;
+    public string Theme { get; set; } = "auto";
 }
 
 /// Small JSON-file persistence for settings, bookmarks and history.

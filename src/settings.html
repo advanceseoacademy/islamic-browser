@@ -24,6 +24,10 @@ button{padding:9px 18px;border:0;border-radius:8px;background:#b3261e;color:#fff
 <div class="card"><div class="row"><div><b>ডিফল্ট সার্চ ইঞ্জিন</b><small>অ্যাড্রেস বার ও হোম পেজ থেকে সার্চ</small></div>
 <select id="SearchEngine"><option value="duckduckgo">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option></select></div></div>
 
+<h2>চেহারা</h2>
+<div class="card"><div class="row"><div><b>থিম</b><small>ব্রাউজার ও ওয়েবসাইটের কালার মোড</small></div>
+<select id="Theme"><option value="auto">সিস্টেম অনুযায়ী</option><option value="light">লাইট</option><option value="dark">ডার্ক</option></select></div></div>
+
 <h2>নিরাপত্তা</h2>
 <div class="card"><div class="row"><div><b>হারাম কনটেন্ট ব্লকার</b><small>অ্যাডাল্ট ও জুয়ার সাইট এবং বিজ্ঞাপন ব্লক করে</small></div>
 <label class="sw"><input type="checkbox" id="Blocker"><span></span></label></div></div>
@@ -44,9 +48,9 @@ const post=m=>window.chrome?.webview?.postMessage(m);
 const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,1800)};
 window.chrome?.webview?.addEventListener('message',e=>{const d=e.data;
  if(d.done==='clear'){toast('ব্রাউজিং ডেটা মুছে ফেলা হয়েছে');return}
- for(const k of ['SearchEngine','Method']) document.getElementById(k).value=d[k];
+ for(const k of ['SearchEngine','Method','Theme']) document.getElementById(k).value=d[k];
  for(const k of ['Blocker','Azan','Chip']) document.getElementById(k).checked=d[k];});
-for(const k of ['SearchEngine','Method','Blocker','Azan','Chip']){const el=document.getElementById(k);
+for(const k of ['SearchEngine','Method','Theme','Blocker','Azan','Chip']){const el=document.getElementById(k);
  el.addEventListener('change',()=>{post({type:'set',key:k,value:el.type==='checkbox'?el.checked:k==='Method'?+el.value:el.value});toast('সংরক্ষিত হয়েছে')});}
 document.getElementById('clear').onclick=()=>{if(confirm('সব ব্রাউজিং ডেটা মুছে ফেলবেন?'))post({type:'clearData'})};
 post({type:'getSettings'});
