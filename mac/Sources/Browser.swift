@@ -1,5 +1,6 @@
 import Cocoa
 import WebKit
+import LocalAuthentication
 
 // MARK: Palette
 extension NSColor {
@@ -175,6 +176,10 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     var progressFraction: CGFloat = 0
     var downloadDests: [ObjectIdentifier: URL] = [:]
     let suggest = SuggestView()
+    let saveBar = FlippedView()
+    let saveLabel = NSTextField(labelWithString: "")
+    var saveButtons: [NSButton] = []
+    var pendingSave: (origin: String, user: String, pass: String)?
     var typed = ""
     var suggestTask: Task<Void, Never>?
     var sid = 0
@@ -256,6 +261,11 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         for (i, (sym, sel)) in [("chevron.up", #selector(findPrev)), ("chevron.down", #selector(findNext)), ("xmark", #selector(hideFind))].enumerated() {
             let b = symbol(sym, sel); b.tag = 100 + i; findBar.addSubview(b)
         }
+        root.addSubview(saveBar); saveBar.isHidden = true
+        saveLabel.font = .systemFont(ofSize: 13); saveBar.addSubview(saveLabel)
+        for (i, (title, sel)) in [("সংরক্ষণ করুন", #selector(saveYes)), ("এখন না", #selector(saveNo)), ("এই সাইটের জন্য কখনো না", #selector(saveNever))].enumerated() {
+            let b = NSButton(title: title, target: self, action: sel); b.bezelStyle = .rounded; b.tag = i; saveBar.addSubview(b); saveButtons.append(b)
+        }
         root.addSubview(suggest); suggest.isHidden = true
         suggest.onPick = { [weak self] r in
             guard let self else { return }
@@ -269,6 +279,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             root.wantsLayer = true
             toolbar.wantsLayer = true; toolbar.layer?.backgroundColor = Palette.toolbar.cgColor
             findBar.wantsLayer = true; findBar.layer?.backgroundColor = Palette.toolbar.cgColor
+            saveBar.wantsLayer = true; saveBar.layer?.backgroundColor = Palette.field.cgColor
             addressPill.layer?.backgroundColor = Palette.field.cgColor
             chip.layer?.backgroundColor = Palette.green.withAlphaComponent(0.16).cgColor
             progress.layer?.backgroundColor = Palette.gold.cgColor
@@ -289,6 +300,12 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             y += 34
             findField.frame = NSRect(x: 12, y: 5, width: 260, height: 24)
             for (i, tag) in [100, 101, 102].enumerated() { findBar.viewWithTag(tag)?.frame = NSRect(x: 282 + CGFloat(i) * 32, y: 2, width: 30, height: 30) }
+        }
+        if !saveBar.isHidden {
+            saveBar.frame = NSRect(x: 0, y: y, width: w, height: 42); y += 42
+            saveLabel.sizeToFit(); saveLabel.frame = NSRect(x: 14, y: 12, width: min(saveLabel.frame.width, max(100, w - 520)), height: 18)
+            var bx = saveLabel.frame.maxX + 16
+            for b in saveButtons { b.sizeToFit(); b.frame = NSRect(x: bx, y: 8, width: b.frame.width + 8, height: 26); bx += b.frame.width + 8 }
         }
         container.frame = NSRect(x: 0, y: y, width: w, height: max(0, h - y))
         progress.frame = NSRect(x: 0, y: 84, width: w * progressFraction, height: 2)
@@ -342,6 +359,8 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         let u = c.userContentController
         u.addUserScript(WKUserScript(source: Pages.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         u.add(WeakHandler(self), name: "ib")
+        u.addUserScript(WKUserScript(source: PasswordScript.source, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: PasswordScript.world))
+        u.add(WeakHandler(self), contentWorld: PasswordScript.world, name: "pm")
         if Store.settings.Blocker, let r = Blocker.adRules { u.add(r) }
         let w = WKWebView(frame: .zero, configuration: c)
         w.navigationDelegate = self; w.uiDelegate = self
@@ -389,11 +408,16 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         let t = tabs[i]
         if let u = t.webView.url ?? t.pendingURL, u.scheme != Pages.scheme { closed.append(u) }
         t.webView.stopLoading()
-        t.webView.configuration.userContentController.removeScriptMessageHandler(forName: "ib")
+        detach(t)
         t.webView.removeFromSuperview()
         tabs.remove(at: i)
         if tabs.isEmpty { window.close(); return }
         select(min(i, tabs.count - 1))
+    }
+    func detach(_ t: Tab) {
+        let u = t.webView.configuration.userContentController
+        u.removeScriptMessageHandler(forName: "ib")
+        u.removeScriptMessageHandler(forName: "pm", contentWorld: PasswordScript.world)
     }
     func closeCurrent() { closeTab(selected) }
     func reopenClosed() { if let u = closed.popLast() { addTab(url: u) } }
@@ -542,13 +566,14 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     // MARK: Window
     func windowWillClose(_ n: Notification) {
         saveSession()
-        tabs.forEach { $0.webView.stopLoading(); $0.webView.configuration.userContentController.removeScriptMessageHandler(forName: "ib") }
+        tabs.forEach { $0.webView.stopLoading(); detach($0) }
         onClose?(self)
     }
     func windowDidResize(_ n: Notification) { layoutAll() }
 
     // MARK: Messages from our own pages
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        if m.name == "pm" { handlePm(m); return }
         guard m.frameInfo.securityOrigin.protocol == Pages.scheme, let d = m.body as? [String: Any], let type = d["type"] as? String,
               let wv = m.webView else { return }
         func reply(_ o: Any) {
@@ -573,6 +598,32 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         case "getHistory": reply(["history": Array(Store.history.reversed().prefix(500))])
         case "deleteHistory": if let u = d["url"] as? String { Store.history.removeAll { $0["Url"] == u }; Store.saveHistory() }
         case "clearHistory": Store.history.removeAll(); Store.saveHistory()
+        case "getPasswords":
+            reply(["passwords": Vault.all().map { ["origin": $0.origin, "username": $0.username] }])
+        case "revealPassword", "copyPassword":
+            guard let o = d["origin"] as? String, let u = d["username"] as? String else { return }
+            let copy = type == "copyPassword"
+            Task { @MainActor in
+                guard await Auth.confirm(copy ? "পাসওয়ার্ড কপি করতে" : "পাসওয়ার্ড দেখতে"), let pw = Vault.password(o, u) else { return }
+                if copy { Auth.copySecret(pw); reply(["copied": true]) }
+                else { reply(["reveal": ["origin": o, "username": u, "password": pw]]) }
+            }
+        case "deletePassword":
+            if let o = d["origin"] as? String, let u = d["username"] as? String { Vault.delete(o, u) }
+        case "addPassword":
+            let o = Vault.origin(from: (d["origin"] as? String) ?? "")
+            if !o.isEmpty, let p = d["password"] as? String, !p.isEmpty { Vault.upsert(o, (d["username"] as? String) ?? "", p) }
+        case "importPasswords":
+            Task { @MainActor in
+                let panel = NSOpenPanel(); panel.message = "Chrome থেকে এক্সপোর্ট করা পাসওয়ার্ড CSV ফাইল বাছুন"
+                panel.allowedContentTypes = [.commaSeparatedText, .plainText]
+                guard panel.runModal() == .OK, let url = panel.url else { return }
+                let (ok, skip) = Importer.passwords(path: url.path)
+                let a = NSAlert(); a.messageText = "\(ok) টি পাসওয়ার্ড ইমপোর্ট হয়েছে" + (skip > 0 ? " (\(skip) টি বাদ গেছে)" : "")
+                a.informativeText = "নিরাপত্তার জন্য ইমপোর্টের পর CSV ফাইলটি মুছে ফেলুন, কারণ এতে পাসওয়ার্ড সাধারণ টেক্সটে থাকে।"
+                a.addButton(withTitle: "ঠিক আছে"); a.runModal()
+                reply(["passwords": Vault.all().map { ["origin": $0.origin, "username": $0.username] }])
+            }
         case "clearData":
             WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {
                 Store.history.removeAll(); Store.saveHistory()
@@ -581,6 +632,43 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         default: break
         }
     }
+
+    // MARK: Password save / autofill (traffic from ordinary web pages)
+    static func originString(_ f: WKFrameInfo) -> String {
+        let o = f.securityOrigin; var r = "\(o.protocol)://\(o.host)"
+        let def = o.protocol == "https" ? 443 : 80
+        if o.port != 0 && o.port != def { r += ":\(o.port)" }
+        return r.lowercased()
+    }
+    func handlePm(_ m: WKScriptMessage) {
+        guard let d = m.body as? [String: Any], let a = d["a"] as? String, let wv = m.webView, m.frameInfo.isMainFrame else { return }
+        let so = m.frameInfo.securityOrigin
+        let origin = BrowserController.originString(m.frameInfo)
+        guard origin.hasPrefix("http") else { return }
+        let secure = so.protocol == "https" || so.host == "localhost" || so.host == "127.0.0.1"
+        switch a {
+        case "req":
+            guard Store.settings.AutoFill, secure, let c = Vault.best(origin),
+                  let data = try? JSONSerialization.data(withJSONObject: ["u": c.user, "p": c.pass]), let js = String(data: data, encoding: .utf8) else { return }
+            wv.evaluateJavaScript("window.__ibFill(\(js))", in: m.frameInfo, in: PasswordScript.world) { _ in }
+        case "sub":
+            guard Store.settings.SavePasswords, !Vault.never.contains(origin) else { return }
+            let u = (d["u"] as? String) ?? "", p = (d["p"] as? String) ?? ""
+            guard !p.isEmpty else { return }
+            let exists = Vault.exists(origin, u)
+            if exists, Vault.password(origin, u) == p { return }
+            pendingSave = (origin, u, p)
+            let host = URL(string: origin)?.host ?? origin
+            saveLabel.stringValue = exists ? "\(host) এর পাসওয়ার্ড আপডেট করবেন? (\(u))" : "\(host) এর জন্য পাসওয়ার্ড সংরক্ষণ করবেন? (\(u.isEmpty ? "ইউজারনেম নেই" : u))"
+            saveButtons[0].title = exists ? "আপডেট করুন" : "সংরক্ষণ করুন"
+            saveBar.isHidden = false; layoutAll()
+        default: break
+        }
+    }
+    func hideSaveBar() { saveBar.isHidden = true; pendingSave = nil; layoutAll() }
+    @objc func saveYes() { if let p = pendingSave { Vault.upsert(p.origin, p.user, p.pass) }; hideSaveBar() }
+    @objc func saveNo() { hideSaveBar() }
+    @objc func saveNever() { if let p = pendingSave { var n = Vault.never; n.insert(p.origin); Vault.never = n }; hideSaveBar() }
 
     // MARK: Navigation
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

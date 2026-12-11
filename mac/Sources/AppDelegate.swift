@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for u in pendingURLs { c.addTab(url: u) }
             pendingURLs.removeAll()
             PrayerManager.shared.start()
+            runTestHooks(c)
             Task { try? await Task.sleep(nanoseconds: 3_000_000_000); await Updater.run(userInitiated: false) }
         }
     }
@@ -71,12 +72,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item("Islamic Browser সম্পর্কে", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
             item("আপডেট আছে কিনা দেখুন...", #selector(checkUpdate)),
+            item("পাসওয়ার্ড ম্যানেজার", #selector(openPasswords), "p", [.command, .option]),
             item("সেটিংস...", #selector(openSettings), ","),
             .separator(),
             item("Islamic Browser লুকান", #selector(NSApplication.hide(_:)), "h"),
             item("বন্ধ করুন", #selector(NSApplication.terminate(_:)), "q"),
         ]
-        appItems[0].target = NSApp; appItems[5].target = NSApp; appItems[6].target = NSApp
+        appItems[0].target = NSApp; appItems[6].target = NSApp; appItems[7].target = NSApp
         main.addItem(sub("Islamic Browser", appItems))
 
         main.addItem(sub("ফাইল", [
@@ -125,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard menu === bookmarksMenu else { return }
         menu.removeAllItems()
         menu.addItem(item("এই পেজ বুকমার্ক করুন / সরান", #selector(toggleBookmark), "d"))
+        menu.addItem(item("Chrome থেকে বুকমার্ক ইমপোর্ট...", #selector(importBookmarks)))
         if !Store.bookmarks.isEmpty { menu.addItem(.separator()) }
         for b in Store.bookmarks.prefix(40) {
             let t = b["Title"].flatMap { $0.isEmpty ? nil : $0 } ?? b["Url"] ?? ""
@@ -148,11 +151,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func forward() { active?.current?.webView.goForward() }
     @objc func goHome() { active?.current?.webView.load(URLRequest(url: Pages.home)) }
     @objc func openHistory() { active?.addTab(url: Pages.url("history.html")) }
+    @objc func openPasswords() { (active ?? newWindow()).addTab(url: Pages.url("passwords.html")) }
+    @objc func importBookmarks() {
+        let p = NSOpenPanel(); p.message = "Chrome থেকে এক্সপোর্ট করা বুকমার্ক (HTML) বাছুন"; p.allowedContentTypes = [.html]
+        guard p.runModal() == .OK, let u = p.url else { return }
+        let n = Importer.bookmarks(path: u.path)
+        let a = NSAlert(); a.messageText = "\(n) টি বুকমার্ক ইমপোর্ট হয়েছে"; a.addButton(withTitle: "ঠিক আছে"); a.runModal()
+    }
     @objc func openSettings() { (active ?? newWindow()).addTab(url: Pages.url("settings.html")) }
     @objc func toggleBookmark() { active?.toggleBookmark() }
     @objc func nextTab() { active?.cycleTab(1) }
     @objc func prevTab() { active?.cycleTab(-1) }
     @objc func openBookmark(_ s: NSMenuItem) {
         if let u = (s.representedObject as? String).flatMap(URL.init(string:)) { active?.addTab(url: u) }
+    }
+
+    /// CI-only hooks (inactive unless the env vars are set).
+    func runTestHooks(_ c: BrowserController) {
+        let env = ProcessInfo.processInfo.environment
+        if let seed = env["IB_TEST_SEED"] {
+            let p = seed.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            if p.count == 3 { Vault.upsert(p[0], p[1], p[2]) }
+        }
+        if let csv = env["IB_TEST_IMPORT_CSV"] {
+            let r = Importer.passwords(path: csv)
+            FileHandle.standardError.write(Data("IMPORT ok=\(r.ok) skipped=\(r.skipped)\n".utf8))
+        }
+        if let tabs = env["IB_TEST_TABS"] {
+            for t in tabs.split(separator: ",") { if let u = URL(string: String(t)) { c.addTab(url: u) } }
+        }
     }
 }

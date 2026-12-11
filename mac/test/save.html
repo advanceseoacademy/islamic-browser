@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>Save test</title>
+<body style="font-family:sans-serif;padding:40px"><h2>Login (save prompt test)</h2>
+<form onsubmit="return false"><input id="u" name="user" type="text" placeholder="Username"><br><br>
+<input id="p" name="pass" type="password" placeholder="Password"><br><br><button>Sign in</button></form>
+<script>setTimeout(()=>{u.value='newuser';p.value='s3cret!';document.querySelector('button').click()},2000)</script></body>
