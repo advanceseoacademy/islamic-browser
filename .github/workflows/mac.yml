@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build app
-        run: bash mac/build.sh 1.0.0
+        run: bash mac/build.sh 1.5.1
       - name: Launch and take a screenshot
         run: |
           export IB_DATA_ROOT="$RUNNER_TEMP/ibdata"
