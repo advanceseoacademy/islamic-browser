@@ -218,6 +218,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     }
 
     func layoutAll() {
+        guard backBtn != nil, starBtn != nil else { return }
         let w = root.bounds.width, h = root.bounds.height
         tabBar.frame = NSRect(x: 0, y: 0, width: w, height: 40)
         toolbar.frame = NSRect(x: 0, y: 40, width: w, height: 46)
