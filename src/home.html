@@ -6,6 +6,11 @@ header{background:linear-gradient(135deg,#0b3d2e,#14705a);color:#fff;padding:28p
 header h1{margin:0 0 6px;font-size:26px}header .d{opacity:.9}
 form{margin:18px auto 0;max-width:560px;display:flex;gap:6px}
 form input{flex:1;padding:12px 16px;border-radius:24px;border:0;font-size:16px}
+form{position:relative}
+#sug{position:absolute;left:0;right:70px;top:52px;background:#fff;color:#13322a;border-radius:16px;box-shadow:0 10px 30px #0004;overflow:hidden;z-index:9;display:none;text-align:left}
+#sug div{padding:10px 18px;cursor:pointer;display:flex;gap:10px;align-items:baseline}#sug div.on,#sug div:hover{background:#e6f4ee}
+#sug small{color:#6b8279;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+@media(prefers-color-scheme:dark){#sug{background:#1b2a24;color:#d7e8e0}#sug div.on,#sug div:hover{background:#27503f}#sug small{color:#8fb0a2}}
 form button{padding:0 20px;border:0;border-radius:24px;background:#d4af37;font-weight:700;cursor:pointer}
 main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .card{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 8px #0001}
@@ -59,6 +64,23 @@ date.textContent=now.toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',mo
 function qibla(lat,lon){const r=Math.PI/180,kl=21.4225*r,ko=39.8262*r,l=lat*r,dl=ko-lon*r;
  return (Math.atan2(Math.sin(dl),Math.cos(l)*Math.tan(kl)-Math.sin(l)*Math.cos(dl))/r+360)%360;}
 const wv=window.chrome&&window.chrome.webview;
+const sug=document.createElement('div');sug.id='sug';sf.appendChild(sug);
+let sid=0,sitems=[],sel=-1,tmr;
+const esc2=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function rs(){if(!sitems.length){sug.style.display='none';return}
+ sug.innerHTML=sitems.map((x,i)=>`<div data-i="${i}" class="${i===sel?'on':''}">${x.kind==='S'?'🔍':x.kind==='B'?'⭐':'🕘'} <span>${esc2(x.text)}</span>${x.url?'<small>'+esc2(x.url.replace(/^https?:\/\/(www\.)?/,''))+'</small>':''}</div>`).join('');sug.style.display='block'}
+function pick(i){const x=sitems[i];if(!x)return;if(x.url)wv.postMessage({type:'go',url:x.url});else wv.postMessage({type:'search',q:x.text})}
+if(wv){wv.addEventListener('message',e=>{if(e.data&&e.data.suggestions&&e.data.id===sid){sitems=e.data.suggestions;sel=-1;rs()}});
+ sf.q.setAttribute('autocomplete','off');
+ sf.q.addEventListener('input',()=>{clearTimeout(tmr);const q=sf.q.value.trim();if(!q){sitems=[];rs();return}
+  tmr=setTimeout(()=>wv.postMessage({type:'suggest',q,id:++sid}),120)});
+ sf.q.addEventListener('keydown',e=>{if(!sitems.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+sitems.length+1)%(sitems.length+1);if(sel===sitems.length)sel=-1;
+   if(sel>=0)sf.q.value=sitems[sel].url||sitems[sel].text;rs()}
+  else if(e.key==='Escape'){sitems=[];rs()}
+  else if(e.key==='Enter'&&sel>=0){e.preventDefault();pick(sel)}});
+ sug.addEventListener('mousedown',e=>{const d=e.target.closest('div[data-i]');if(d){e.preventDefault();pick(+d.dataset.i)}});
+ sf.q.addEventListener('blur',()=>setTimeout(()=>{sug.style.display='none'},150))}
 sf.addEventListener('submit',e=>{if(!wv)return;e.preventDefault();const q=sf.q.value.trim();if(q)wv.postMessage({type:'search',q})});
 const getSt=()=>new Promise(r=>{if(!wv)return r({Method:1});const t=setTimeout(()=>r({Method:1}),1200);
  wv.addEventListener('message',e=>{clearTimeout(t);r(e.data)},{once:true});wv.postMessage({type:'getSettings'})});

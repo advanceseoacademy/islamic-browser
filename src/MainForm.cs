@@ -13,6 +13,7 @@ class BTab
     public TabItem Item = new();
     public WebView2 View = null!;
     public bool Loading;
+    public string? PendingUrl;   // restored tab that has not been loaded yet
 }
 
 class MainForm : Form
@@ -29,6 +30,10 @@ class MainForm : Form
     readonly Panel content = new() { Dock = DockStyle.Fill, BackColor = Color.White };
     readonly IconButton back = new("\uE72B"), fwd = new("\uE72A"), reload = new("\uE72C"), home = new("\uE80F"), menuBtn = new("\uE712"), starBtn = new("\uE734");
     readonly AddressBox address = new();
+    readonly SuggestPopup popup = new() { Visible = false };
+    CancellationTokenSource? sugCts;
+    bool progText;
+    string typedText = "";
     readonly Panel saveBar = new() { Dock = DockStyle.Top, Visible = false };
     readonly Label saveLabel = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10f) };
     readonly TextButton saveYes = new("সংরক্ষণ করুন", true), saveNo = new("এখন নয়"), saveNever = new("কখনো নয়");
@@ -73,11 +78,30 @@ class MainForm : Form
         fwd.Click += (_, _) => Cur?.View.GoForward();
         reload.Click += (_, _) => { if (Cur is { Loading: true }) Cur.View.CoreWebView2.Stop(); else Cur?.View.Reload(); };
         home.Click += (_, _) => Navigate(HomeUrl);
-        address.Input.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Navigate(address.Input.Text); Cur?.View.Focus(); } };
+        Controls.Add(popup);
+        address.Input.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; HideSuggest(); Navigate(address.Input.Text); Cur?.View.Focus(); }
+            else if ((e.KeyCode == Keys.Down || e.KeyCode == Keys.Up) && popup.Visible)
+            {
+                e.SuppressKeyPress = true; popup.Move(e.KeyCode == Keys.Down ? 1 : -1);
+                if (popup.Current is { } sg) SetAddressText(sg.Kind is 'H' or 'B' ? sg.Url : sg.Text);
+            }
+            else if (e.KeyCode == Keys.Escape)
+            {
+                e.SuppressKeyPress = true;
+                if (popup.Visible) { HideSuggest(); SetAddressText(typedText); } else { UpdateChrome(); Cur?.View.Focus(); }
+            }
+        };
+        address.Input.TextChanged += async (_, _) => { if (progText || !address.Input.Focused) return; typedText = address.Input.Text; await UpdateSuggestions(); };
+        address.Input.Leave += (_, _) => HideSuggest();
+        popup.Chosen += sg => { HideSuggest(); SetAddressText(sg.Kind is 'H' or 'B' ? sg.Url : sg.Text); Navigate(address.Input.Text); Cur?.View.Focus(); };
+        Deactivate += (_, _) => HideSuggest();
 
         strip.NewTabRequested += async () => await AddTab(HomeUrl);
         strip.SelectedChanged += Select;
         strip.CloseRequested += CloseTab;
+        strip.TabContext += ShowTabMenu;
 
         BuildMenu();
         menuBtn.Click += (_, _) => menu.Show(menuBtn, new Point(menuBtn.Width, menuBtn.Height + S(4)), ToolStripDropDownDirection.BelowLeft);
@@ -115,15 +139,16 @@ class MainForm : Form
         };
 
         KeyDown += (_, e) => { if (Shortcut(e.KeyCode, e.Control, e.Shift, e.Alt)) e.Handled = e.SuppressKeyPress = true; };
+        FormClosing += (_, _) => SaveSession();
         FormClosed += (_, _) => { tray.Dispose(); Updater.ApplyOnExit(); };
 
         ApplyTheme();
 
         Load += async (_, _) =>
         {
-            var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IslamicBrowser", "WebView2");
+            var data = Store.WebViewDir;
             env = await CoreWebView2Environment.CreateAsync(null, data, new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true });
-            await AddTab(HomeUrl);
+            await RestoreOrHome();
             clock.Tick += (_, _) => Tick();
             clock.Start();
             await RefreshPrayers();
@@ -153,8 +178,9 @@ class MainForm : Form
         {
             switch (k)
             {
+                case Keys.T when shift: if (closedTabs.Count > 0) _ = AddTab(closedTabs.Pop()); return true;
                 case Keys.T: _ = AddTab(HomeUrl); return true;
-                case Keys.N: Process.Start(Application.ExecutablePath); return true;
+                case Keys.N: NewWindow(); return true;
                 case Keys.W: CloseTab(strip.Selected); return true;
                 case Keys.L: address.Input.Focus(); return true;
                 case Keys.D: ToggleBookmark(); return true;
@@ -204,6 +230,7 @@ class MainForm : Form
         toolbar.BackColor = Theme.Surface; findBar.BackColor = Theme.Surface; saveBar.BackColor = Theme.Surface;
         saveLabel.ForeColor = Theme.Text; saveLabel.BackColor = Theme.Surface; saveYes.Recolor(); saveNo.Recolor(); saveNever.Recolor(); content.BackColor = Theme.Surface;
         foreach (var b in new[] { back, fwd, reload, home, menuBtn, starBtn, findPrev, findNext, findClose }) b.Recolor();
+        popup.BackColor = Theme.MenuBg;
         address.Input.ForeColor = Theme.Text; address.Input.BackColor = Theme.Field; address.Invalidate();
         findBox.BackColor = Theme.Field; findBox.ForeColor = Theme.Text;
         if (prayers != null) Tick();
@@ -286,6 +313,13 @@ class MainForm : Form
         {
             bm.DropDownItems.Clear();
             bm.DropDownItems.Add(MI("এই পেজ বুকমার্ক করুন / সরান", ToggleBookmark, "Ctrl+D"));
+            bm.DropDownItems.Add(MI("Chrome থেকে বুকমার্ক ইমপোর্ট...", () =>
+            {
+                using var d = new OpenFileDialog { Title = "Chrome থেকে এক্সপোর্ট করা বুকমার্ক (HTML) বাছুন", Filter = "HTML ফাইল (*.html;*.htm)|*.html;*.htm" };
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                try { var n = Importer.Bookmarks(d.FileName); MessageBox.Show(this, $"{n} টি বুকমার্ক ইমপোর্ট হয়েছে।", "ইমপোর্ট", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+                catch (Exception ex) { MessageBox.Show(this, "ইমপোর্ট ব্যর্থ: " + ex.Message, "ইমপোর্ট", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            }));
             if (Store.Bookmarks.Count > 0) bm.DropDownItems.Add(new ToolStripSeparator());
             foreach (var b in Store.Bookmarks.Take(30))
                 bm.DropDownItems.Add(MI(Short(b.Title.Length > 0 ? b.Title : b.Url, 40), () => Navigate(b.Url)));
@@ -315,7 +349,7 @@ class MainForm : Form
         menu.Items.AddRange(new ToolStripItem[]
         {
             MI("নতুন ট্যাব", async () => await AddTab(HomeUrl), "Ctrl+T"),
-            MI("নতুন উইন্ডো", () => Process.Start(Application.ExecutablePath), "Ctrl+N"),
+            MI("নতুন উইন্ডো", () => NewWindow(), "Ctrl+N"),
             new ToolStripSeparator(),
             bm, hist,
             MI("ডাউনলোড", () => Cur?.View.CoreWebView2?.OpenDefaultDownloadDialog(), "Ctrl+J"),
@@ -455,6 +489,21 @@ class MainForm : Form
             switch (r.GetProperty("type").GetString())
             {
                 case "getSettings": core.PostWebMessageAsJson(JsonSerializer.Serialize(Store.Settings)); break;
+                case "suggest":
+                {
+                    var sq = r.GetProperty("q").GetString() ?? ""; var sid = r.TryGetProperty("id", out var idv) ? idv.GetInt32() : 0;
+                    var (ss, se) = Suggest.Local(sq);
+                    var rem = await Suggest.Remote(sq, CancellationToken.None);
+                    var comb = Suggest.Combine(sq, ss, se, rem).Where(x => x.Kind != 'T').Select(x => new { text = x.Text, url = x.Url, kind = x.Kind.ToString() });
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new { suggestions = comb, id = sid }));
+                    break;
+                }
+                case "go":
+                {
+                    var gu = r.GetProperty("url").GetString() ?? "";
+                    if (Uri.TryCreate(gu, UriKind.Absolute, out var gx) && (gx.Scheme == "http" || gx.Scheme == "https")) core.Navigate(gu);
+                    break;
+                }
                 case "getHistory":
                     core.PostWebMessageAsJson(JsonSerializer.Serialize(new { history = Enumerable.Reverse(Store.History).Take(500) })); break;
                 case "deleteHistory":
@@ -508,6 +557,20 @@ class MainForm : Form
                     if (ao.Length > 0 && ap.Length > 0) Vault.Upsert(ao, au, ap);
                     break;
                 }
+                case "importPasswords":
+                {
+                    using var dlg = new OpenFileDialog { Title = "Chrome থেকে এক্সপোর্ট করা পাসওয়ার্ড CSV ফাইল বাছুন", Filter = "CSV ফাইল (*.csv)|*.csv" };
+                    if (dlg.ShowDialog(this) != DialogResult.OK) break;
+                    try
+                    {
+                        var (ok, skip) = Importer.Passwords(dlg.FileName);
+                        MessageBox.Show(this, $"{ok} টি পাসওয়ার্ড ইমপোর্ট হয়েছে" + (skip > 0 ? $" ({skip} টি বাদ গেছে)" : "") + ".\n\nনিরাপত্তার জন্য ইমপোর্টের পর CSV ফাইলটি মুছে ফেলুন, কারণ এতে পাসওয়ার্ড সাধারণ টেক্সটে থাকে।",
+                            "ইমপোর্ট", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, "ইমপোর্ট ব্যর্থ: " + ex.Message, "ইমপোর্ট", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new { passwords = Vault.All().Select(c => new { origin = c.Origin, username = c.Username, updated = c.Updated }) }));
+                    break;
+                }
                 case "search": core.Navigate(Store.SearchUrl(r.GetProperty("q").GetString() ?? "")); break;
                 case "clearData":
                     await core.Profile.ClearBrowsingDataAsync();
@@ -521,6 +584,8 @@ class MainForm : Form
                         case "SearchEngine": st.SearchEngine = v.GetString() ?? "google"; break;
                         case "Blocker": st.Blocker = v.GetBoolean(); Blocker.Enabled = st.Blocker; break;
                         case "Theme": st.Theme = v.GetString() ?? "auto"; ApplyTheme(); break;
+                        case "SearchSuggest": st.SearchSuggest = v.GetBoolean(); break;
+                        case "RestoreTabs": st.RestoreTabs = v.GetBoolean(); break;
                         case "SavePasswords": st.SavePasswords = v.GetBoolean(); break;
                         case "AutoFill": st.AutoFill = v.GetBoolean(); break;
                         case "Azan": st.Azan = v.GetBoolean(); break;
@@ -539,9 +604,13 @@ class MainForm : Form
     {
         if (i < 0 || i >= tabs.Count) return;
         strip.Selected = i;
+        HideSuggest();
         for (int k = 0; k < tabs.Count; k++) tabs[k].View.Visible = k == i;
         strip.Invalidate();
+        var cur = tabs[i];
+        if (cur.PendingUrl != null && cur.View.CoreWebView2 != null) { var u = cur.PendingUrl; cur.PendingUrl = null; cur.View.CoreWebView2.Navigate(u); }
         UpdateChrome();
+        SaveSession();
     }
 
     void UpdateChrome()
@@ -549,7 +618,7 @@ class MainForm : Form
         var t = Cur; if (t == null) return;
         var src = t.View.Source?.ToString() ?? "";
         bool isHome = src.StartsWith("https://islamic.home") || src == "";
-        address.Input.Text = isHome ? "" : src;
+        SetAddressText(isHome ? "" : src);
         address.Secure = isHome || src.StartsWith("https://");
         address.Invalidate();
         var core = t.View.CoreWebView2;
@@ -564,14 +633,51 @@ class MainForm : Form
         if (!Text.StartsWith("Islamic Browser")) return;
     }
 
-    async Task AddTab(string url)
+    void SetAddressText(string t)
+    {
+        progText = true;
+        try { address.Input.Text = t; address.Input.SelectionStart = t.Length; } finally { progText = false; }
+    }
+
+    void HideSuggest() { sugCts?.Cancel(); popup.Visible = false; }
+
+    void ShowSuggest(List<Sugg> items)
+    {
+        if (items.Count == 0 || !address.Input.Focused) { popup.Visible = false; return; }
+        popup.SetItems(items);
+        var loc = PointToClient(address.PointToScreen(new Point(0, address.Height + S(4))));
+        popup.SetBounds(loc.X, loc.Y, address.Width, items.Count * popup.RowHeight + S(14));
+        popup.Visible = true; popup.BringToFront();
+    }
+
+    async Task UpdateSuggestions()
+    {
+        sugCts?.Cancel();
+        var q = typedText.Trim();
+        if (q.Length == 0) { popup.Visible = false; return; }
+        var cts = sugCts = new CancellationTokenSource(); var ct = cts.Token;
+        var (sites, searches) = Suggest.Local(q);
+        ShowSuggest(Suggest.Combine(q, sites, searches, new List<string>()));
+        try
+        {
+            await Task.Delay(150, ct);
+            var remote = await Suggest.Remote(q, ct);
+            if (ct.IsCancellationRequested || remote.Count == 0) return;
+            ShowSuggest(Suggest.Combine(q, sites, searches, remote));
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    async Task AddTab(string url, string? title = null, bool lazy = false, int? insertAt = null)
     {
         if (env == null) return;
         var tab = new BTab();
+        if (title != null) tab.Item.Title = title;
         tab.View = new WebView2 { Dock = DockStyle.Fill, Visible = false };
         content.Controls.Add(tab.View);
-        tabs.Add(tab); strip.Items.Add(tab.Item);
-        Select(tabs.Count - 1);
+        int at = Math.Clamp(insertAt ?? tabs.Count, 0, tabs.Count);
+        tabs.Insert(at, tab); strip.Items.Insert(at, tab.Item);
+        Select(at);
         await tab.View.EnsureCoreWebView2Async(env);
         var core = tab.View.CoreWebView2;
         var mode = Store.Settings.Theme;
@@ -605,6 +711,7 @@ class MainForm : Form
         core.NavigationCompleted += (_, e) =>
         {
             tab.Loading = false; if (Cur == tab) UpdateChrome();
+            SaveSession();
             var src = core.Source;
             if (e.IsSuccess && src.StartsWith("http") && !src.StartsWith("https://islamic.home")
                 && !(Store.History.Count > 0 && Store.History[^1].Url == src))
@@ -634,16 +741,20 @@ class MainForm : Form
             strip.Invalidate();
         };
         core.NewWindowRequested += async (_, e) => { e.Handled = true; await AddTab(e.Uri); };
-        core.Navigate(url);
+        if (lazy) { tab.PendingUrl = url; strip.Invalidate(); }
+        else core.Navigate(url);
+        SaveSession();
     }
 
     void CloseTab(int i)
     {
         if (i < 0 || i >= tabs.Count) return;
         var t = tabs[i];
+        var closedUrl = t.PendingUrl ?? t.View.CoreWebView2?.Source;
+        if (!string.IsNullOrEmpty(closedUrl) && !closedUrl.StartsWith("https://islamic.home")) { closedTabs.Push(closedUrl); }
         tabs.RemoveAt(i); strip.Items.RemoveAt(i);
         content.Controls.Remove(t.View); t.View.Dispose();
-        if (tabs.Count == 0) { Close(); return; }
+        if (tabs.Count == 0) { SaveSession(); Close(); return; }
         Select(Math.Min(i, tabs.Count - 1));
     }
 
@@ -656,6 +767,115 @@ class MainForm : Form
         else if (!input.Contains(' ') && input.Contains('.')) url = "https://" + input;
         else url = Store.SearchUrl(input);
         Cur.View.CoreWebView2.Navigate(url);
+    }
+
+    // ---------- tab context menu ----------
+    static void NewWindow(string? url = null)
+    {
+        try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, url == null ? "--new-window" : $"--new-window \"{url}\"") { UseShellExecute = false }); }
+        catch { }
+    }
+
+    static string TabUrl(BTab t) => t.PendingUrl ?? t.View.CoreWebView2?.Source ?? "";
+
+    void MoveTab(int from, int to)
+    {
+        if (from == to || from < 0 || to < 0 || from >= tabs.Count || to >= tabs.Count) return;
+        var cur = Cur; var t = tabs[from];
+        tabs.RemoveAt(from); strip.Items.RemoveAt(from);
+        tabs.Insert(to, t); strip.Items.Insert(to, t.Item);
+        strip.Selected = cur == null ? to : tabs.IndexOf(cur);
+        strip.Invalidate(); SaveSession();
+    }
+
+    void TogglePin(int i)
+    {
+        var t = tabs[i];
+        t.Item.Pinned = !t.Item.Pinned;
+        int pinnedOthers = tabs.Count(x => x.Item.Pinned && x != t);
+        MoveTab(i, pinnedOthers);
+        strip.Invalidate();
+    }
+
+    void ToggleMute(int i)
+    {
+        var t = tabs[i]; var c = t.View.CoreWebView2; if (c == null) return;
+        c.IsMuted = !c.IsMuted; t.Item.Muted = c.IsMuted; strip.Invalidate();
+    }
+
+    void CloseOthers(int i, bool onlyRight)
+    {
+        var keep = tabs[i];
+        for (int j = tabs.Count - 1; j >= 0; j--)
+        {
+            if (tabs[j] == keep || tabs[j].Item.Pinned) continue;
+            if (onlyRight && j < tabs.IndexOf(keep)) continue;
+            CloseTab(j);
+        }
+        Select(tabs.IndexOf(keep));
+    }
+
+    void ShowTabMenu(int i, Point loc)
+    {
+        if (i < 0 || i >= tabs.Count) return;
+        var t = tabs[i]; var url = TabUrl(t);
+        var m = new ContextMenuStrip { Font = new Font("Segoe UI", 10f), ShowImageMargin = false, Renderer = new MenuRenderer(), BackColor = Theme.MenuBg, MinimumSize = new Size(S(290), 0), Padding = new Padding(0, 6, 0, 6) };
+        ToolStripMenuItem Add(string text, Action act, string? keys = null, bool enabled = true)
+        { var it = MI(text, act, keys); it.Enabled = enabled; m.Items.Add(it); return it; }
+        bool othersExist = tabs.Where((x, k) => k != i && !x.Item.Pinned).Any();
+        bool rightExist = tabs.Where((x, k) => k > i && !x.Item.Pinned).Any();
+        Add("ডানদিকে নতুন ট্যাব", () => _ = AddTab(HomeUrl, insertAt: i + 1));
+        Add("ট্যাবটি নতুন উইন্ডোতে সরান", () => { NewWindow(url.StartsWith("https://islamic.home") ? null : url); CloseTab(tabs.IndexOf(t)); }, null, tabs.Count > 1);
+        m.Items.Add(new ToolStripSeparator());
+        Add("রিলোড", () => { Select(tabs.IndexOf(t)); t.View.Reload(); }, "Ctrl+R");
+        Add("ডুপ্লিকেট", () => _ = AddTab(url.Length > 0 ? url : HomeUrl, t.Item.Title, false, i + 1), null, url.Length > 0);
+        Add(t.Item.Pinned ? "আনপিন করুন" : "পিন করুন", () => TogglePin(tabs.IndexOf(t)));
+        Add(t.Item.Muted ? "ট্যাবের সাউন্ড চালু করুন" : "ট্যাব মিউট করুন", () => ToggleMute(tabs.IndexOf(t)), null, t.View.CoreWebView2 != null);
+        m.Items.Add(new ToolStripSeparator());
+        Add("বন্ধ করুন", () => CloseTab(tabs.IndexOf(t)), "Ctrl+W");
+        Add("অন্য ট্যাব বন্ধ করুন", () => CloseOthers(tabs.IndexOf(t), false), null, othersExist);
+        Add("ডানদিকের ট্যাব বন্ধ করুন", () => CloseOthers(tabs.IndexOf(t), true), null, rightExist);
+        Round(m);
+        m.Show(strip, loc);
+    }
+
+    // ---------- session restore ----------
+    readonly Stack<string> closedTabs = new();
+    bool restoring;
+
+    void SaveSession()
+    {
+        if (restoring || Program.Secondary) return;
+        var list = new List<SavedTab>();
+        int sel = 0;
+        for (int i = 0; i < tabs.Count; i++)
+        {
+            var t = tabs[i];
+            var url = t.PendingUrl ?? t.View.CoreWebView2?.Source;
+            if (string.IsNullOrEmpty(url) || url.StartsWith("about:") || url.StartsWith("data:")) continue;
+            if (i == strip.Selected) sel = list.Count;
+            list.Add(new SavedTab(url, t.Item.Title, t.Item.Pinned));
+        }
+        Store.SaveSession(new Session { Tabs = list, Selected = sel });
+    }
+
+    async Task RestoreOrHome()
+    {
+        if (Program.Secondary) { await AddTab(Program.StartUrl ?? HomeUrl); return; }
+        var ses = Store.Settings.RestoreTabs ? Store.LoadSession() : new Session();
+        var real = ses.Tabs.Where(t => !t.Url.StartsWith("https://islamic.home/home.html")).ToList();
+        if (ses.Tabs.Count == 0 || real.Count == 0) { await AddTab(HomeUrl); return; }
+        restoring = true;
+        try
+        {
+            for (int i = 0; i < ses.Tabs.Count; i++)
+            {
+                await AddTab(ses.Tabs[i].Url, ses.Tabs[i].Title, lazy: true);
+                tabs[^1].Item.Pinned = ses.Tabs[i].Pinned;
+            }
+        }
+        finally { restoring = false; }
+        Select(Math.Clamp(ses.Selected, 0, tabs.Count - 1));
     }
 
     // ---------- updates ----------

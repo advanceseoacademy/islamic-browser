@@ -7,19 +7,19 @@ static class Theme
 {
     public static bool Dark;
     static Color C(int r, int g, int b) => Color.FromArgb(r, g, b);
-    public static Color Green => Dark ? C(0x07, 0x1F, 0x17) : C(0x0B, 0x3D, 0x2E);
-    public static Color GreenLight => Dark ? C(0x14, 0x3A, 0x2E) : C(0x1D, 0x62, 0x4D);
-    public static Color Surface => Dark ? C(0x14, 0x1F, 0x1B) : C(0xF7, 0xFA, 0xF8);
-    public static Color Field => Dark ? C(0x22, 0x33, 0x2D) : C(0xE8, 0xF0, 0xEC);
-    public static Color FieldFocus => Dark ? C(0x2B, 0x40, 0x38) : Color.White;
-    public static Color Hover => Dark ? C(0x2A, 0x3E, 0x36) : C(0xDC, 0xEA, 0xE3);
-    public static Color Press => Dark ? C(0x35, 0x4E, 0x44) : C(0xC9, 0xDD, 0xD3);
+    public static Color Green => Dark ? C(0x06, 0x12, 0x0E) : C(0x0B, 0x3D, 0x2E);
+    public static Color GreenLight => Dark ? C(0x17, 0x2C, 0x25) : C(0x1D, 0x62, 0x4D);
+    public static Color Surface => Dark ? C(0x20, 0x31, 0x2A) : C(0xF7, 0xFA, 0xF8);
+    public static Color Field => Dark ? C(0x2E, 0x43, 0x3A) : C(0xE8, 0xF0, 0xEC);
+    public static Color FieldFocus => Dark ? C(0x38, 0x50, 0x46) : Color.White;
+    public static Color Hover => Dark ? C(0x34, 0x4B, 0x41) : C(0xDC, 0xEA, 0xE3);
+    public static Color Press => Dark ? C(0x40, 0x5B, 0x4F) : C(0xC9, 0xDD, 0xD3);
     public static Color Accent => Dark ? C(0x3F, 0xB5, 0x93) : C(0x14, 0x70, 0x5A);
     public static Color Gold => C(0xD4, 0xAF, 0x37);
     public static Color Text => Dark ? C(0xE3, 0xEF, 0xE9) : C(0x13, 0x32, 0x2A);
     public static Color Muted => Dark ? C(0x8F, 0xB0, 0xA2) : C(0x6B, 0x82, 0x79);
     public static Color Disabled => Dark ? C(0x55, 0x6B, 0x61) : C(0xB4, 0xC4, 0xBC);
-    public static Color MenuBg => Dark ? C(0x1B, 0x29, 0x23) : Color.White;
+    public static Color MenuBg => Dark ? C(0x25, 0x37, 0x30) : Color.White;
     public static readonly string IconFont =
         FontFamily.Families.Any(f => f.Name == "Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
 
@@ -50,6 +50,7 @@ class TabItem
 {
     public string Title = "নতুন ট্যাব";
     public Image? Icon;
+    public bool Pinned, Muted;
 }
 
 class TabStrip : Control
@@ -58,6 +59,7 @@ class TabStrip : Control
     public int Selected = -1;
     public event Action<int>? SelectedChanged, CloseRequested;
     public event Action? NewTabRequested;
+    public event Action<int, Point>? TabContext;
     int hover = -1; bool hoverClose, hoverPlus;
     readonly Font font = new("Segoe UI", 9f);
     Font? iconFont;
@@ -69,9 +71,13 @@ class TabStrip : Control
 
     Rectangle TabRect(int i)
     {
-        int avail = Width - S(8) - S(44);
-        int w = Items.Count == 0 ? S(200) : Math.Clamp(avail / Items.Count, S(110), S(230));
-        return new Rectangle(S(8) + i * w, S(6), w - S(2), Height - S(6));
+        int pw = S(46), pinned = Items.Count(t => t.Pinned), normal = Items.Count - pinned;
+        int avail = Width - S(8) - S(44) - pinned * pw;
+        int w = normal == 0 ? S(200) : Math.Clamp(avail / normal, S(110), S(230));
+        int x = S(8);
+        for (int k = 0; k < i; k++) x += Items[k].Pinned ? pw : w;
+        int wi = Items[i].Pinned ? pw : w;
+        return new Rectangle(x, S(6), wi - S(2), Height - S(6));
     }
     Rectangle CloseRect(Rectangle t) => new(t.Right - S(28), t.Y + (t.Height - S(20)) / 2, S(20), S(20));
     Rectangle PlusRect() => Items.Count == 0 ? new Rectangle(S(8), S(9), S(28), S(28))
@@ -84,18 +90,37 @@ class TabStrip : Control
         for (int i = 0; i < Items.Count; i++)
         {
             var r = TabRect(i); bool sel = i == Selected;
-            if (sel) { using var p = Theme.Round(r, S(10), true); using var b = new SolidBrush(Theme.Surface); g.FillPath(b, p); }
+            if (sel)
+            {
+                using var p = Theme.Round(r, S(10), true); using var b = new SolidBrush(Theme.Surface); g.FillPath(b, p);
+                if (Theme.Dark) { using var pen = new Pen(Theme.Gold, S(2)); g.DrawLine(pen, r.X + S(10), r.Y + 1, r.Right - S(10), r.Y + 1); }
+            }
             else if (i == hover)
             {
                 var hr = new Rectangle(r.X, r.Y + S(3), r.Width, r.Height - S(8));
                 using var p = Theme.Round(hr, S(8)); using var b = new SolidBrush(Theme.GreenLight); g.FillPath(b, p);
             }
             var fg = sel ? Theme.Text : Color.White;
+            if (!sel && i + 1 < Items.Count && i + 1 != Selected && hover != i && hover != i + 1)
+            {
+                using var sep = new Pen(Color.FromArgb(70, 255, 255, 255));
+                g.DrawLine(sep, r.Right + S(1), r.Y + S(10), r.Right + S(1), r.Bottom - S(12));
+            }
+            if (Items[i].Pinned)
+            {
+                int px = r.X + (r.Width - S(16)) / 2, py = r.Y + (r.Height - S(16)) / 2 - (sel ? 0 : S(2));
+                if (Items[i].Icon != null) g.DrawImage(Items[i].Icon!, px, py, S(16), S(16));
+                else TextRenderer.DrawText(g, "\uE774", Icons(9f), new Rectangle(px - 2, py - 2, S(20), S(20)), sel ? Theme.Accent : Color.FromArgb(200, 255, 255, 255), TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter);
+                continue;
+            }
             int ix = r.X + S(12), iy = r.Y + (r.Height - S(16)) / 2 - (sel ? 0 : S(2));
             if (Items[i].Icon != null) g.DrawImage(Items[i].Icon!, ix, iy, S(16), S(16));
             else TextRenderer.DrawText(g, "\uE774", Icons(9f), new Rectangle(ix - 2, iy - 2, S(20), S(20)), sel ? Theme.Accent : Color.FromArgb(200, 255, 255, 255), TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter);
-            var tr = new Rectangle(ix + S(24), r.Y, r.Right - S(32) - (ix + S(24)), r.Height - (sel ? 0 : S(4)));
+            var tr = new Rectangle(ix + S(24), r.Y, r.Right - S(32) - (Items[i].Muted ? S(22) : 0) - (ix + S(24)), r.Height - (sel ? 0 : S(4)));
             TextRenderer.DrawText(g, Items[i].Title, font, tr, fg, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.Left);
+            if (Items[i].Muted)
+                TextRenderer.DrawText(g, "\uE74F", Icons(9f), new Rectangle(r.Right - S(54), r.Y, S(22), r.Height - (sel ? 0 : S(4))), fg,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             if (sel || i == hover)
             {
                 var cr = CloseRect(r);
@@ -112,7 +137,7 @@ class TabStrip : Control
     {
         onClose = false;
         for (int i = 0; i < Items.Count; i++)
-            if (TabRect(i).Contains(p)) { onClose = (i == Selected || i == hover) && CloseRect(TabRect(i)).Contains(p); return i; }
+            if (TabRect(i).Contains(p)) { onClose = !Items[i].Pinned && (i == Selected || i == hover) && CloseRect(TabRect(i)).Contains(p); return i; }
         return -1;
     }
 
@@ -132,6 +157,7 @@ class TabStrip : Control
             else if (i >= 0) { if (c) CloseRequested?.Invoke(i); else SelectedChanged?.Invoke(i); }
         }
         else if (e.Button == MouseButtons.Middle && i >= 0) CloseRequested?.Invoke(i);
+        else if (e.Button == MouseButtons.Right && i >= 0) TabContext?.Invoke(i, e.Location);
         base.OnMouseDown(e);
     }
 }
@@ -255,5 +281,88 @@ class TextButton : Button
     {
         base.OnResize(e); Region?.Dispose();
         Region = new Region(Theme.Round(new Rectangle(0, 0, Width, Height), Height / 2));
+    }
+}
+
+class NoFocusList : ListBox
+{
+    public NoFocusList() { SetStyle(ControlStyles.Selectable, false); }
+}
+
+/// Dropdown shown under the address bar (Chrome-style suggestions).
+class SuggestPopup : Panel
+{
+    readonly NoFocusList list = new() { DrawMode = DrawMode.OwnerDrawFixed, BorderStyle = BorderStyle.None, IntegralHeight = false, TabStop = false };
+    public event Action<Sugg>? Chosen;
+    int S(int v) => v * DeviceDpi / 96;
+    public int RowHeight => S(38);
+    public int Count => list.Items.Count;
+    public int SelectedIndex { get => list.SelectedIndex; set => list.SelectedIndex = value; }
+    public Sugg? Current => list.SelectedItem as Sugg;
+
+    public SuggestPopup()
+    {
+        Padding = new Padding(1, S(6), 1, S(6));
+        list.Dock = DockStyle.Fill; list.ItemHeight = S(38);
+        Controls.Add(list);
+        list.DrawItem += Draw;
+        list.MouseMove += (_, e) => { int i = list.IndexFromPoint(e.Location); if (i >= 0 && i != list.SelectedIndex) list.SelectedIndex = i; };
+        list.MouseDown += (_, e) => { int i = list.IndexFromPoint(e.Location); if (i >= 0 && e.Button == MouseButtons.Left && list.Items[i] is Sugg s) Chosen?.Invoke(s); };
+    }
+
+    public void SetItems(List<Sugg> items)
+    {
+        list.BeginUpdate(); list.Items.Clear();
+        foreach (var s in items) list.Items.Add(s);
+        list.EndUpdate();
+        list.SelectedIndex = -1;
+        BackColor = Theme.MenuBg; list.BackColor = Theme.MenuBg;
+    }
+
+    public void Move(int delta)
+    {
+        if (Count == 0) return;
+        int i = list.SelectedIndex + delta;
+        if (i < 0) i = Count - 1; else if (i >= Count) i = 0;
+        list.SelectedIndex = i;
+    }
+
+    void Draw(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || list.Items[e.Index] is not Sugg s) return;
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var b = new SolidBrush(Theme.MenuBg)) g.FillRectangle(b, e.Bounds);
+        if ((e.State & DrawItemState.Selected) != 0)
+        {
+            using var p = Theme.Round(new Rectangle(e.Bounds.X + S(6), e.Bounds.Y + 1, e.Bounds.Width - S(12), e.Bounds.Height - 2), S(8));
+            using var b = new SolidBrush(Theme.Hover); g.FillPath(b, p);
+        }
+        var glyph = s.Kind switch { 'H' => "\uE81C", 'B' => "\uE734", _ => "\uE721" };
+        using var f = new Font(Theme.IconFont, 10f);
+        TextRenderer.DrawText(g, glyph, f, new Rectangle(e.Bounds.X + S(14), e.Bounds.Y, S(26), e.Bounds.Height), s.Kind == 'B' ? Theme.Gold : Theme.Muted,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        int x = e.Bounds.X + S(48);
+        var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.Left;
+        if (s.Url.Length > 0)
+        {
+            string host = s.Url; try { host = new Uri(s.Url).Host.Replace("www.", ""); } catch { }
+            int half = (e.Bounds.Width - S(60)) * 55 / 100;
+            TextRenderer.DrawText(g, s.Text, Font, new Rectangle(x, e.Bounds.Y, half, e.Bounds.Height), Theme.Text, flags);
+            TextRenderer.DrawText(g, "— " + host, Font, new Rectangle(x + half, e.Bounds.Y, e.Bounds.Width - x - half - S(12), e.Bounds.Height), Theme.Muted, flags);
+        }
+        else TextRenderer.DrawText(g, s.Text, Font, new Rectangle(x, e.Bounds.Y, e.Bounds.Width - x - S(12), e.Bounds.Height), Theme.Text, flags);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var p = Theme.Round(new Rectangle(0, 0, Width - 1, Height - 1), S(12));
+        using var pen = new Pen(Theme.Press); e.Graphics.DrawPath(pen, p);
+    }
+    protected override void OnResize(EventArgs eventargs)
+    {
+        base.OnResize(eventargs);
+        Region?.Dispose(); Region = new Region(Theme.Round(new Rectangle(0, 0, Width, Height), S(12)));
     }
 }

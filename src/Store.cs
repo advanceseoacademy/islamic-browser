@@ -4,6 +4,8 @@ namespace IslamicBrowser;
 
 record Bookmark(string Title, string Url);
 record HistoryItem(string Title, string Url, DateTime Time);
+record SavedTab(string Url, string Title, bool Pinned = false);
+class Session { public List<SavedTab> Tabs { get; set; } = new(); public int Selected { get; set; } }
 
 class AppSettings
 {
@@ -15,13 +17,38 @@ class AppSettings
     public string Theme { get; set; } = "auto";
     public bool SavePasswords { get; set; } = true;
     public bool AutoFill { get; set; } = true;
+    public bool RestoreTabs { get; set; } = true;
+    public bool SearchSuggest { get; set; } = true;
 }
 
 /// Small JSON-file persistence for settings, bookmarks and history.
 static class Store
 {
-    public static readonly string Dir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IslamicBrowser", "UserData");
+    static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    // Personal data lives OUTSIDE the Velopack install folder (%LOCALAPPDATA%\IslamicBrowser), because reinstalling
+    // with Setup.exe wipes that whole folder.
+    // IB_DATA_ROOT lets automated tests run on a throw-away profile
+    static readonly string? Override = Environment.GetEnvironmentVariable("IB_DATA_ROOT");
+    public static readonly string Root = Override ?? Path.Combine(Local, "IslamicBrowserData");
+    public static readonly string Dir = Path.Combine(Root, "UserData");
+    public static readonly string WebViewDir = Path.Combine(Root, "WebView2");
+
+    /// One-time move of profile data from the old location inside the install folder.
+    public static void MigrateLegacy()
+    {
+        if (Override != null) return;
+        try
+        {
+            var old = Path.Combine(Local, "IslamicBrowser");
+            Directory.CreateDirectory(Root);
+            foreach (var name in new[] { "UserData", "WebView2" })
+            {
+                var from = Path.Combine(old, name); var to = Path.Combine(Root, name);
+                if (Directory.Exists(from) && !Directory.Exists(to)) Directory.Move(from, to);
+            }
+        }
+        catch { }
+    }
     public static AppSettings Settings = new();
     public static List<Bookmark> Bookmarks = new();
     public static List<HistoryItem> History = new();
@@ -43,6 +70,8 @@ static class Store
         Bookmarks = Read("bookmarks.json", new List<Bookmark>());
         History = Read("history.json", new List<HistoryItem>());
     }
+    public static Session LoadSession() => Read("session.json", new Session());
+    public static void SaveSession(Session s) => Write("session.json", s);
     public static void SaveSettings() => Write("settings.json", Settings);
     public static void SaveBookmarks() => Write("bookmarks.json", Bookmarks);
     public static void SaveHistory()
