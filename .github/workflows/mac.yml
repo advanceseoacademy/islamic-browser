@@ -39,3 +39,20 @@ jobs:
           path: |
             mac/dist/*.zip
             mac/dist/*.png
+
+  update-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build old version (1.0.0)
+        run: bash mac/build.sh 1.0.0
+      - name: Self-update to the latest release
+        run: |
+          cp -R "mac/dist/Islamic Browser.app" "$RUNNER_TEMP/Test.app"
+          export IB_AUTOUPDATE_TEST=1 IB_DATA_ROOT="$RUNNER_TEMP/ibdata2"
+          echo "before: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/Test.app/Contents/Info.plist")"
+          "$RUNNER_TEMP/Test.app/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/up.log" 2>&1 &
+          sleep 45
+          echo "after: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/Test.app/Contents/Info.plist")"
+          pgrep -fl IslamicBrowser || echo "NOT RUNNING"
+          cat "$RUNNER_TEMP/up.log" | head -20

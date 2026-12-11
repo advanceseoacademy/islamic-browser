@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for u in pendingURLs { c.addTab(url: u) }
             pendingURLs.removeAll()
             PrayerManager.shared.start()
+            Task { try? await Task.sleep(nanoseconds: 3_000_000_000); await Updater.run(userInitiated: false) }
         }
     }
 
@@ -69,12 +70,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let appItems: [NSMenuItem] = [
             item("Islamic Browser সম্পর্কে", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
+            item("আপডেট আছে কিনা দেখুন...", #selector(checkUpdate)),
             item("সেটিংস...", #selector(openSettings), ","),
             .separator(),
             item("Islamic Browser লুকান", #selector(NSApplication.hide(_:)), "h"),
             item("বন্ধ করুন", #selector(NSApplication.terminate(_:)), "q"),
         ]
-        appItems[0].target = NSApp; appItems[4].target = NSApp; appItems[5].target = NSApp
+        appItems[0].target = NSApp; appItems[5].target = NSApp; appItems[6].target = NSApp
         main.addItem(sub("Islamic Browser", appItems))
 
         main.addItem(sub("ফাইল", [
@@ -131,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    @objc func checkUpdate() { Task { await Updater.run(userInitiated: true) } }
     @objc func newTab() { active?.addTab(url: nil) }
     @objc func newWin() { newWindow(restore: false) }
     @objc func closeTab() { active?.closeCurrent() }
