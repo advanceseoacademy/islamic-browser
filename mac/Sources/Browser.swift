@@ -219,7 +219,6 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     var closed: [URL] = []
     var onClose: ((BrowserController) -> Void)?
     var progressFraction: CGFloat = 0
-    var downloadDests: [ObjectIdentifier: URL] = [:]
     let suggest = SuggestView()
     let saveBar = FlippedView()
     let saveLabel = NSTextField(labelWithString: "")
@@ -412,6 +411,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         let w = WKWebView(frame: .zero, configuration: c)
         w.navigationDelegate = self; w.uiDelegate = self
         w.allowsBackForwardNavigationGestures = true
+        if #available(macOS 13.3, *) { w.isInspectable = true }
         w.autoresizingMask = [.width, .height]
         return w
     }
@@ -465,6 +465,16 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         let u = t.webView.configuration.userContentController
         u.removeScriptMessageHandler(forName: "ib")
         u.removeScriptMessageHandler(forName: "pm", contentWorld: PasswordScript.world)
+    }
+    func printPage() {
+        guard let w = current?.webView else { return }
+        let op = w.printOperation(with: NSPrintInfo.shared)
+        op.view?.frame = w.bounds
+        op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+    }
+    func selectTabNumber(_ n: Int) {
+        guard !tabs.isEmpty else { return }
+        select(n >= 9 ? tabs.count - 1 : min(n - 1, tabs.count - 1))
     }
     func closeCurrent() { closeTab(selected) }
     func reopenClosed() { if let u = closed.popLast() { addTab(url: u) } }
@@ -676,6 +686,13 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         case "getHistory": reply(["history": Array(Store.history.reversed().prefix(500))])
         case "deleteHistory": if let u = d["url"] as? String { Store.history.removeAll { $0["Url"] == u }; Store.saveHistory() }
         case "clearHistory": Store.history.removeAll(); Store.saveHistory()
+        case "getDownloads": reply(["downloads": DownloadManager.shared.json])
+        case "clearDownloads": DownloadManager.shared.clear()
+        case "openDownload", "revealDownload":
+            if let path = d["path"] as? String, DownloadManager.shared.contains(path: path), FileManager.default.fileExists(atPath: path) {
+                if type == "openDownload" { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+                else { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+            }
         case "getPasswords":
             reply(["passwords": Vault.all().map { ["origin": $0.origin, "username": $0.username] }])
         case "revealPassword", "copyPassword":
@@ -795,16 +812,18 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         while FileManager.default.fileExists(atPath: dest.path) {
             dest = dir.appendingPathComponent(ext.isEmpty ? "\(base) (\(n))" : "\(base) (\(n)).\(ext)"); n += 1
         }
-        downloadDests[ObjectIdentifier(d)] = dest
+        DownloadManager.shared.add(id: dlId(d), name: dest.lastPathComponent, path: dest.path)
         completionHandler(dest)
     }
+    func dlId(_ d: WKDownload) -> String { String(UInt(bitPattern: ObjectIdentifier(d).hashValue)) }
     func downloadDidFinish(_ d: WKDownload) {
-        if let u = downloadDests.removeValue(forKey: ObjectIdentifier(d)) {
-            DistributedNotificationCenter.default().post(name: Notification.Name("com.apple.DownloadFileFinished"), object: u.path)
+        DownloadManager.shared.finish(id: dlId(d), state: "done")
+        if let e = DownloadManager.shared.entries.first(where: { $0.id == dlId(d) }) {
+            DistributedNotificationCenter.default().post(name: Notification.Name("com.apple.DownloadFileFinished"), object: e.path)
             NSApp.requestUserAttention(.informationalRequest)
         }
     }
-    func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { downloadDests.removeValue(forKey: ObjectIdentifier(d)) }
+    func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { DownloadManager.shared.finish(id: dlId(d), state: "failed") }
 
     // MARK: UI delegate
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {

@@ -9,6 +9,7 @@ APP="dist/Islamic Browser.app"
 rm -rf dist && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/pages"
 cp "$BIN/IslamicBrowser" "$APP/Contents/MacOS/IslamicBrowser"
 for f in home.html settings.html history.html passwords.html logo.png; do cp "../src/$f" "$APP/Contents/Resources/pages/$f"; done
+cp pages/*.html "$APP/Contents/Resources/pages/"
 
 # icon from logo.png
 ICONS="dist/AppIcon.iconset"; mkdir -p "$ICONS"

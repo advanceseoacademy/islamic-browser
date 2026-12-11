@@ -65,6 +65,13 @@ jobs:
           "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app10.log" 2>&1 &
           sleep 7
           screencapture -x "$RUNNER_TEMP/shot12.png" || true
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
+          head -c 200000 /dev/urandom > mac/test/sample.zip
+          export IB_DATA_ROOT="$RUNNER_TEMP/d13"; rm -rf "$IB_DATA_ROOT"
+          IB_TEST_TABS="http://127.0.0.1:8099/sample.zip,islamic://home/downloads.html" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app11.log" 2>&1 &
+          sleep 16
+          screencapture -x "$RUNNER_TEMP/shot13.png" || true
+          ls -la ~/Downloads | head
           echo "---- app3.log"; cat "$RUNNER_TEMP/app3.log" | head -20
           echo "---- app.log"; head -c 4000 "$RUNNER_TEMP/app.log"
           pgrep -fl IslamicBrowser || echo "NOT RUNNING"

@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var pendingURLs: [URL] = []
     var ready = false
     let bookmarksMenu = NSMenu(title: "বুকমার্ক")
+    let historyMenu = NSMenu(title: "হিস্ট্রি")
 
     var active: BrowserController? {
         if let c = NSApp.keyWindow?.delegate as? BrowserController { return c }
@@ -15,6 +16,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Store.load()
         applyTheme()
         buildMenu()
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            let f = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let ch = e.charactersIgnoringModifiers ?? ""
+            if f == .command, let d = Int(ch), (1...9).contains(d) { self?.active?.selectTabNumber(d); return nil }
+            if f == [.command, .shift], ch == "{" || ch == "[" { self?.active?.cycleTab(-1); return nil }
+            if f == [.command, .shift], ch == "}" || ch == "]" { self?.active?.cycleTab(1); return nil }
+            return e
+        }
         Blocker.compileAdRules { [self] in
             ready = true
             let c = newWindow(restore: pendingURLs.isEmpty)
@@ -86,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item("নতুন উইন্ডো", #selector(newWin), "n"),
             item("ট্যাব বন্ধ করুন", #selector(closeTab), "w"),
             item("বন্ধ করা ট্যাব আবার খুলুন", #selector(reopenTab), "t", [.command, .shift]),
+            item("প্রিন্ট...", #selector(printPage), "p"),
             .separator(),
             item("ঠিকানা বারে যান", #selector(focusAddress), "l"),
         ]))
@@ -104,13 +114,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item("জুম কমান", #selector(zoomOut), "-"),
             item("আসল সাইজ", #selector(zoomReset), "0"),
         ]))
-        main.addItem(sub("হিস্ট্রি", [
-            item("পেছনে", #selector(back), "["),
-            item("সামনে", #selector(forward), "]"),
-            item("হোম", #selector(goHome), "h", [.command, .shift]),
-            .separator(),
-            item("সব হিস্ট্রি দেখুন", #selector(openHistory), "y"),
-        ]))
+        historyMenu.delegate = self
+        let hm = NSMenuItem(title: "হিস্ট্রি", action: nil, keyEquivalent: ""); hm.submenu = historyMenu
+        main.addItem(hm)
         bookmarksMenu.delegate = self
         let bm = NSMenuItem(title: "বুকমার্ক", action: nil, keyEquivalent: ""); bm.submenu = bookmarksMenu
         main.addItem(bm)
@@ -124,6 +130,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === historyMenu {
+            menu.removeAllItems()
+            menu.addItem(item("পেছনে", #selector(back), "["))
+            menu.addItem(item("সামনে", #selector(forward), "]"))
+            menu.addItem(item("হোম", #selector(goHome), "h", [.command, .shift]))
+            menu.addItem(.separator())
+            menu.addItem(item("সব হিস্ট্রি দেখুন", #selector(openHistory), "y"))
+            menu.addItem(item("ডাউনলোড", #selector(openDownloads), "j", [.command, .shift]))
+            let recent = Store.history.suffix(15).reversed()
+            if !recent.isEmpty { menu.addItem(.separator()) }
+            for h in recent {
+                let t = (h["Title"] ?? "").isEmpty ? (h["Url"] ?? "") : (h["Title"] ?? "")
+                let i = NSMenuItem(title: String(t.prefix(50)), action: #selector(openBookmark(_:)), keyEquivalent: "")
+                i.target = self; i.representedObject = h["Url"]; menu.addItem(i)
+            }
+            return
+        }
         guard menu === bookmarksMenu else { return }
         menu.removeAllItems()
         menu.addItem(item("এই পেজ বুকমার্ক করুন / সরান", #selector(toggleBookmark), "d"))
@@ -150,6 +173,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func back() { active?.current?.webView.goBack() }
     @objc func forward() { active?.current?.webView.goForward() }
     @objc func goHome() { active?.current?.webView.load(URLRequest(url: Pages.home)) }
+    @objc func printPage() { active?.printPage() }
+    @objc func openDownloads() { (active ?? newWindow()).addTab(url: Pages.url("downloads.html")) }
     @objc func openHistory() { active?.addTab(url: Pages.url("history.html")) }
     @objc func openPasswords() { (active ?? newWindow()).addTab(url: Pages.url("passwords.html")) }
     @objc func importBookmarks() {
