@@ -11,7 +11,7 @@ static class PrayerService
     public static readonly Dictionary<string, string> Bn = new()
     { ["Fajr"] = "ফজর", ["Dhuhr"] = "যোহর", ["Asr"] = "আসর", ["Maghrib"] = "মাগরিব", ["Isha"] = "এশা" };
 
-    public static async Task<PrayerTimes> LoadAsync()
+    public static async Task<PrayerTimes> LoadAsync(int method = 1)
     {
         double lat = 23.8103, lon = 90.4125; string city = "Dhaka";
         try
@@ -24,7 +24,7 @@ static class PrayerService
         catch { /* fall back to Dhaka */ }
 
         var url = FormattableString.Invariant(
-            $"https://api.aladhan.com/v1/timings?latitude={lat}&longitude={lon}&method=1&school=1");
+            $"https://api.aladhan.com/v1/timings?latitude={lat}&longitude={lon}&method={method}&school=1");
         using var doc = JsonDocument.Parse(await Http.GetStringAsync(url));
         var t = doc.RootElement.GetProperty("data").GetProperty("timings");
         var map = new Dictionary<string, TimeSpan>();

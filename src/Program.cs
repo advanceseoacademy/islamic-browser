@@ -9,6 +9,7 @@ static class Program
     {
         // Must run first: handles install/update/uninstall hooks (shortcuts etc.)
         VelopackApp.Build().Run();
+        Store.Load();
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm());
     }

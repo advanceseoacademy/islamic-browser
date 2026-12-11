@@ -24,7 +24,7 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 .card{transition:transform .15s}.card:hover{transform:translateY(-2px)}
 </style></head><body>
 <header><img src="logo.png" alt="" width="72" height="72" style="border-radius:16px;box-shadow:0 4px 14px #0006"><h1>🕌 بسم الله الرحمن الرحيم</h1><div class="d" id="date"></div>
-<form action="https://duckduckgo.com/"><input name="q" placeholder="সার্চ করুন বা ঠিকানা লিখুন..." autofocus><button>খুঁজুন</button></form></header>
+<form id="sf" action="https://duckduckgo.com/"><input name="q" placeholder="সার্চ করুন বা ঠিকানা লিখুন..." autofocus><button>খুঁজুন</button></form></header>
 <main>
 <div class="card"><h2>📖 আজকের আয়াত</h2><div class="ar" id="ayah"></div><p id="ayahbn"></p><small id="ayahref"></small></div>
 <div class="card"><h2>📜 আজকের হাদীস</h2><div class="ar" id="hadith"></div><p id="hadithbn"></p><small id="hadithref"></small></div>
@@ -58,11 +58,15 @@ date.textContent=now.toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',mo
  new Intl.DateTimeFormat('bn-BD-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now);
 function qibla(lat,lon){const r=Math.PI/180,kl=21.4225*r,ko=39.8262*r,l=lat*r,dl=ko-lon*r;
  return (Math.atan2(Math.sin(dl),Math.cos(l)*Math.tan(kl)-Math.sin(l)*Math.cos(dl))/r+360)%360;}
-(async()=>{let lat=23.8103,lon=90.4125,c="ঢাকা";
+const wv=window.chrome&&window.chrome.webview;
+sf.addEventListener('submit',e=>{if(!wv)return;e.preventDefault();const q=sf.q.value.trim();if(q)wv.postMessage({type:'search',q})});
+const getSt=()=>new Promise(r=>{if(!wv)return r({Method:1});const t=setTimeout(()=>r({Method:1}),1200);
+ wv.addEventListener('message',e=>{clearTimeout(t);r(e.data)},{once:true});wv.postMessage({type:'getSettings'})});
+(async()=>{const st=await getSt();let lat=23.8103,lon=90.4125,c="ঢাকা";
  try{const j=await (await fetch('https://ipapi.co/json/')).json();lat=j.latitude;lon=j.longitude;c=j.city;}catch{}
  const q=qibla(lat,lon);needle.style.transform=`rotate(${q}deg)`;qdeg.textContent=q.toFixed(1)+"° ("+c+")";
  city.textContent="– "+c;
- try{const j=await (await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=1&school=1`)).json();
+ try{const j=await (await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=${st.Method||1}&school=1`)).json();
   const t=j.data.timings,bn={Fajr:"ফজর",Dhuhr:"যোহর",Asr:"আসর",Maghrib:"মাগরিব",Isha:"এশা"};
   const m=x=>{const[a,b]=t[x].split(':');return a*60+ +b},nm=now.getHours()*60+now.getMinutes();
   const nx=Object.keys(bn).find(k=>m(k)>nm)||"Fajr";
