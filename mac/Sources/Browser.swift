@@ -24,25 +24,40 @@ enum Palette {
 
 // MARK: Tab bar (custom drawn)
 final class TabBarView: NSView {
-    var titles: [String] = [] { didSet { needsDisplay = true } }
+    struct Item { var title: String; var pinned: Bool; var muted: Bool }
+    var items: [Item] = [] { didSet { needsDisplay = true } }
     var selected = 0 { didSet { needsDisplay = true } }
     var onSelect: ((Int) -> Void)?, onClose: ((Int) -> Void)?, onNew: (() -> Void)?
     var onContext: ((Int, NSEvent) -> Void)?
     override var isFlipped: Bool { true }
 
-    let inset: CGFloat = 8, plusW: CGFloat = 36
-    var tabW: CGFloat {
-        let n = CGFloat(max(titles.count, 1))
-        return min(220, max(56, (bounds.width - inset - plusW - 8) / n))
+    let inset: CGFloat = 8, plusW: CGFloat = 36, pinW: CGFloat = 46
+    var normalW: CGFloat {
+        let pins = items.filter { $0.pinned }.count
+        let n = CGFloat(max(items.count - pins, 1))
+        return min(220, max(56, (bounds.width - inset - plusW - 8 - CGFloat(pins) * pinW) / n))
     }
-    func tabRect(_ i: Int) -> NSRect { NSRect(x: inset + CGFloat(i) * tabW, y: 6, width: tabW, height: bounds.height - 6) }
+    func tabRect(_ i: Int) -> NSRect {
+        var x = inset
+        for j in 0..<i { x += items[j].pinned ? pinW : normalW }
+        return NSRect(x: x, y: 6, width: items[i].pinned ? pinW : normalW, height: bounds.height - 6)
+    }
     func closeRect(_ i: Int) -> NSRect { let r = tabRect(i); return NSRect(x: r.maxX - 26, y: r.minY + (r.height - 18) / 2, width: 18, height: 18) }
-    func plusRect() -> NSRect { NSRect(x: inset + CGFloat(titles.count) * tabW + 4, y: 9, width: 26, height: 22) }
+    func plusRect() -> NSRect {
+        let x = items.indices.last.map { tabRect($0).maxX } ?? inset
+        return NSRect(x: x + 4, y: 9, width: 26, height: 22)
+    }
+    func canClose(_ i: Int) -> Bool { !items[i].pinned && normalW >= 70 }
+
+    static func glyph(_ name: String, _ color: NSColor, _ pt: CGFloat = 11) -> NSImage? {
+        guard let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: pt, weight: .regular)) else { return nil }
+        return NSImage(size: img.size, flipped: false) { r in img.draw(in: r); color.set(); r.fill(using: .sourceAtop); return true }
+    }
 
     override func draw(_ dirty: NSRect) {
         Palette.strip.setFill(); bounds.fill()
         let para = NSMutableParagraphStyle(); para.lineBreakMode = .byTruncatingTail
-        for (i, t) in titles.enumerated() {
+        for (i, it) in items.enumerated() {
             let r = tabRect(i)
             let sel = i == selected
             if sel {
@@ -50,14 +65,31 @@ final class TabBarView: NSView {
                 NSBezierPath(roundedRect: NSRect(x: r.minX + 2, y: r.minY, width: r.width - 4, height: r.height + 10), xRadius: 9, yRadius: 9).fill()
                 Palette.gold.setFill()
                 NSBezierPath(roundedRect: NSRect(x: r.minX + 14, y: r.minY, width: r.width - 28, height: 2.5), xRadius: 1, yRadius: 1).fill()
-            } else if i + 1 < titles.count && i + 1 != selected {
+            } else if i + 1 < items.count && i + 1 != selected {
                 Palette.dim.withAlphaComponent(0.35).setFill()
                 NSRect(x: r.maxX - 0.5, y: r.minY + 10, width: 1, height: r.height - 20).fill()
             }
+            if it.pinned {
+                // icon-only: first letter in a green disc
+                let d = NSRect(x: r.midX - 11, y: r.minY + (r.height - 22) / 2 + 1, width: 22, height: 22)
+                Palette.green.setFill(); NSBezierPath(ovalIn: d).fill()
+                let ch = String(it.title.first(where: { $0.isLetter || $0.isNumber }) ?? "•").uppercased()
+                let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .bold), .foregroundColor: NSColor.white]
+                let sz = (ch as NSString).size(withAttributes: a)
+                (ch as NSString).draw(at: NSPoint(x: d.midX - sz.width / 2, y: d.midY - sz.height / 2), withAttributes: a)
+                if it.muted, let g = TabBarView.glyph("speaker.slash.fill", Palette.gold, 9) {
+                    g.draw(in: NSRect(x: d.maxX - 4, y: d.maxY - 6, width: g.size.width, height: g.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                }
+                continue
+            }
             let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: sel ? Palette.text : Palette.dim, .paragraphStyle: para]
-            let showClose = tabW >= 70
-            let tr = NSRect(x: r.minX + 14, y: r.minY + (r.height - 16) / 2, width: r.width - (showClose ? 46 : 28), height: 16)
-            (t as NSString).draw(in: tr, withAttributes: attrs)
+            let showClose = normalW >= 70
+            var tw = r.width - (showClose ? 46 : 28)
+            if it.muted { tw -= 18 }
+            (it.title as NSString).draw(in: NSRect(x: r.minX + 14, y: r.minY + (r.height - 16) / 2, width: tw, height: 16), withAttributes: attrs)
+            if it.muted, let g = TabBarView.glyph("speaker.slash.fill", Palette.gold) {
+                g.draw(in: NSRect(x: r.minX + 14 + tw + 2, y: r.midY - g.size.height / 2 + 2, width: g.size.width, height: g.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            }
             if showClose {
                 let c = closeRect(i)
                 ("✕" as NSString).draw(at: NSPoint(x: c.minX + 4, y: c.minY + 1), withAttributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.dim])
@@ -67,12 +99,12 @@ final class TabBarView: NSView {
                                withAttributes: [.font: NSFont.systemFont(ofSize: 20, weight: .light), .foregroundColor: Palette.dim])
     }
 
-    func hit(_ p: NSPoint) -> Int? { titles.indices.first { tabRect($0).contains(p) } }
+    func hit(_ p: NSPoint) -> Int? { items.indices.first { tabRect($0).contains(p) } }
 
     override func mouseDown(with e: NSEvent) {
         let p = convert(e.locationInWindow, from: nil)
         if let i = hit(p) {
-            if tabW >= 70 && closeRect(i).insetBy(dx: -3, dy: -3).contains(p) { onClose?(i) } else { onSelect?(i) }
+            if canClose(i) && closeRect(i).insetBy(dx: -3, dy: -3).contains(p) { onClose?(i) } else { onSelect?(i) }
         } else if plusRect().insetBy(dx: -4, dy: -4).contains(p) { onNew?() }
         else if e.clickCount == 2 { onNew?() }
     }
@@ -142,6 +174,8 @@ final class RootView: NSView {
 final class Tab {
     let webView: WKWebView
     var pendingURL: URL?
+    var pinned = false
+    var muted = false
     var title = "নতুন ট্যাব"
     var shownURL: String?       // overrides the address bar (blocked pages)
     var obs: [NSKeyValueObservation] = []
@@ -205,6 +239,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
                 let url = (t["Url"] as? String).flatMap(URL.init(string:))
                 let tab = addTab(url: url, select: false, lazy: i != s.selected)
                 tab.title = (t["Title"] as? String) ?? tab.title
+                tab.pinned = (t["Pinned"] as? Bool) ?? false
             }
             select(min(max(s.selected, 0), tabs.count - 1))
         } else {
@@ -346,7 +381,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         progressFraction = wv.isLoading ? CGFloat(max(0.06, wv.estimatedProgress)) : 0
         progress.isHidden = !wv.isLoading
         window.title = t.title.isEmpty ? "Islamic Browser" : t.title
-        tabBar.titles = tabs.map { $0.title.isEmpty ? "নতুন ট্যাব" : $0.title }
+        tabBar.items = tabs.map { .init(title: $0.title.isEmpty ? "নতুন ট্যাব" : $0.title, pinned: $0.pinned, muted: $0.muted) }
         tabBar.selected = selected
         layoutAll()
     }
@@ -431,11 +466,14 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             guard let self, let u = self.tabs[safe: i]?.webView.url else { return }
             self.addTab(url: u, at: i + 1)
         }
+        add(tabs[safe: i]?.pinned == true ? "পিন সরান" : "পিন করুন") { [weak self] in self?.togglePin(i) }
+        add(tabs[safe: i]?.muted == true ? "ট্যাব আনমিউট করুন" : "ট্যাব মিউট করুন") { [weak self] in self?.toggleMute(i) }
+        add("নতুন উইন্ডোতে সরান") { [weak self] in self?.moveToNewWindow(i) }
         m.addItem(.separator())
         add("ট্যাব বন্ধ করুন") { [weak self] in self?.closeTab(i) }
         add("অন্য ট্যাব বন্ধ করুন") { [weak self] in
             guard let self, let keep = self.tabs[safe: i] else { return }
-            for j in self.tabs.indices.reversed() where self.tabs[j] !== keep { self.closeTab(j) }
+            for j in self.tabs.indices.reversed() where self.tabs[j] !== keep && !self.tabs[j].pinned { self.closeTab(j) }
         }
         add("ডানদিকের ট্যাব বন্ধ করুন") { [weak self] in
             guard let self else { return }
@@ -444,12 +482,40 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         NSMenu.popUpContextMenu(m, with: e, for: tabBar)
     }
 
+    func togglePin(_ i: Int) {
+        guard tabs.indices.contains(i) else { return }
+        let cur = current, t = tabs[i]
+        t.pinned.toggle()
+        tabs.remove(at: i)
+        tabs.insert(t, at: tabs.filter { $0.pinned }.count - (t.pinned ? 1 : 0))
+        if let c = cur, let k = tabs.firstIndex(where: { $0 === c }) { selected = k }
+        updateChrome(); saveSession()
+    }
+    func applyMute(_ t: Tab) {
+        let sel = NSSelectorFromString("_setPageMuted:")
+        guard t.webView.responds(to: sel), let imp = t.webView.method(for: sel) else { return }
+        typealias F = @convention(c) (AnyObject, Selector, UInt) -> Void
+        unsafeBitCast(imp, to: F.self)(t.webView, sel, t.muted ? 1 : 0)
+    }
+    func toggleMute(_ i: Int) {
+        guard tabs.indices.contains(i) else { return }
+        tabs[i].muted.toggle(); applyMute(tabs[i]); updateChrome()
+    }
+    func moveToNewWindow(_ i: Int) {
+        guard tabs.indices.contains(i), let app = NSApp.delegate as? AppDelegate else { return }
+        let t = tabs[i]
+        guard let u = t.webView.url ?? t.pendingURL else { return }
+        let c = app.newWindow(restore: false)
+        c.current?.webView.load(URLRequest(url: u))
+        closeTab(i)
+    }
+
     // MARK: Session
     func saveSession() {
         guard !tabs.isEmpty else { return }
         let arr: [[String: Any]] = tabs.compactMap { t in
             guard let u = t.webView.url ?? t.pendingURL else { return nil }
-            return ["Url": u.absoluteString, "Title": t.title, "Pinned": false]
+            return ["Url": u.absoluteString, "Title": t.title, "Pinned": t.pinned]
         }
         Store.saveSession(tabs: arr, selected: min(selected, max(arr.count - 1, 0)))
     }
@@ -688,6 +754,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         guard let t = tabs.first(where: { $0.webView === w }), let u = w.url, ["http", "https"].contains(u.scheme ?? ""), t.shownURL == nil else { return }
         Store.addHistory(title: w.title ?? "", url: u.absoluteString)
+        if t.muted { applyMute(t) }
         saveSession()
     }
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { showError(w, e) }
