@@ -60,6 +60,8 @@ class TabStrip : Control
     public event Action<int>? SelectedChanged, CloseRequested;
     public event Action? NewTabRequested;
     public event Action<int, Point>? TabContext;
+    public event Action<int, int>? TabMoved;     // drag-reorder: (from, to)
+    int dragFrom = -1, dragStartX; bool dragging;
     int hover = -1; bool hoverClose, hoverPlus;
     readonly Font font = new("Segoe UI", 9f);
     Font? iconFont;
@@ -143,10 +145,24 @@ class TabStrip : Control
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (e.Button == MouseButtons.Left && dragFrom >= 0 && dragFrom < Items.Count)
+        {
+            if (!dragging && Math.Abs(e.X - dragStartX) > S(6)) dragging = true;
+            if (dragging)
+            {
+                int to = e.X < TabRect(0).X ? 0 : Items.Count - 1;
+                for (int j = 0; j < Items.Count; j++) { var r = TabRect(j); if (e.X >= r.X && e.X < r.Right + S(2)) { to = j; break; } }
+                int pins = Items.Count(t => t.Pinned);
+                to = Items[dragFrom].Pinned ? Math.Min(to, pins - 1) : Math.Max(to, pins);
+                if (to >= 0 && to < Items.Count && to != dragFrom) { var from = dragFrom; dragFrom = to; TabMoved?.Invoke(from, to); }
+                Cursor = Cursors.SizeWE;
+            }
+        }
         int h = Hit(e.Location, out bool c); bool pl = PlusRect().Contains(e.Location);
         if (h != hover || c != hoverClose || pl != hoverPlus) { hover = h; hoverClose = c; hoverPlus = pl; Invalidate(); }
         base.OnMouseMove(e);
     }
+    protected override void OnMouseUp(MouseEventArgs e) { dragFrom = -1; dragging = false; Cursor = Cursors.Default; base.OnMouseUp(e); }
     protected override void OnMouseLeave(EventArgs e) { hover = -1; hoverClose = hoverPlus = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -154,7 +170,7 @@ class TabStrip : Control
         if (e.Button == MouseButtons.Left)
         {
             if (PlusRect().Contains(e.Location)) NewTabRequested?.Invoke();
-            else if (i >= 0) { if (c) CloseRequested?.Invoke(i); else SelectedChanged?.Invoke(i); }
+            else if (i >= 0) { if (c) CloseRequested?.Invoke(i); else { SelectedChanged?.Invoke(i); dragFrom = i; dragStartX = e.X; dragging = false; } }
         }
         else if (e.Button == MouseButtons.Middle && i >= 0) CloseRequested?.Invoke(i);
         else if (e.Button == MouseButtons.Right && i >= 0) TabContext?.Invoke(i, e.Location);

@@ -29,6 +29,9 @@ final class TabBarView: NSView {
     var selected = 0 { didSet { needsDisplay = true } }
     var onSelect: ((Int) -> Void)?, onClose: ((Int) -> Void)?, onNew: (() -> Void)?
     var onContext: ((Int, NSEvent) -> Void)?
+    var onMove: ((Int, Int) -> Void)?
+    var dragFrom: Int?
+    var dragStartX: CGFloat = 0, dragging = false
     override var isFlipped: Bool { true }
 
     let inset: CGFloat = 8, plusW: CGFloat = 36, pinW: CGFloat = 46
@@ -114,10 +117,23 @@ final class TabBarView: NSView {
     override func mouseDown(with e: NSEvent) {
         let p = convert(e.locationInWindow, from: nil)
         if let i = hit(p) {
-            if canClose(i) && closeRect(i).insetBy(dx: -3, dy: -3).contains(p) { onClose?(i) } else { onSelect?(i) }
+            if canClose(i) && closeRect(i).insetBy(dx: -3, dy: -3).contains(p) { onClose?(i) }
+            else { onSelect?(i); dragFrom = i; dragStartX = p.x; dragging = false }
         } else if plusRect().insetBy(dx: -4, dy: -4).contains(p) { onNew?() }
         else if e.clickCount == 2 { onNew?() }
     }
+    override func mouseDragged(with e: NSEvent) {
+        guard var from = dragFrom, items.indices.contains(from) else { return }
+        let x = convert(e.locationInWindow, from: nil).x
+        if !dragging && abs(x - dragStartX) > 6 { dragging = true }
+        guard dragging, !items.isEmpty else { return }
+        var to = x < tabRect(0).minX ? 0 : items.count - 1
+        for j in items.indices { let r = tabRect(j); if x >= r.minX && x < r.maxX + 2 { to = j; break } }
+        let pins = items.filter { $0.pinned }.count
+        to = items[from].pinned ? min(to, pins - 1) : max(to, pins)
+        if items.indices.contains(to), to != from { onMove?(from, to); from = to; dragFrom = to }
+    }
+    override func mouseUp(with e: NSEvent) { dragFrom = nil; dragging = false }
     override func rightMouseDown(with e: NSEvent) {
         if let i = hit(convert(e.locationInWindow, from: nil)) { onContext?(i, e) }
     }
@@ -282,6 +298,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         tabBar.onClose = { [weak self] in self?.closeTab($0) }
         tabBar.onNew = { [weak self] in self?.addTab(url: nil) }
         tabBar.onContext = { [weak self] i, e in self?.tabMenu(i, e) }
+        tabBar.onMove = { [weak self] from, to in self?.moveTab(from, to) }
 
         backBtn = symbol("chevron.left", #selector(goBack)); fwdBtn = symbol("chevron.right", #selector(goForward))
         reloadBtn = symbol("arrow.clockwise", #selector(reloadOrStop)); homeBtn = symbol("house", #selector(goHome))
@@ -504,6 +521,13 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         NSMenu.popUpContextMenu(m, with: e, for: tabBar)
     }
 
+    func moveTab(_ from: Int, _ to: Int) {
+        guard tabs.indices.contains(from), tabs.indices.contains(to), from != to else { return }
+        let cur = current
+        let t = tabs.remove(at: from); tabs.insert(t, at: to)
+        if let c = cur, let k = tabs.firstIndex(where: { $0 === c }) { selected = k }
+        updateChrome(); saveSession()
+    }
     func togglePin(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
         let cur = current, t = tabs[i]

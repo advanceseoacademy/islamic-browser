@@ -72,6 +72,11 @@ jobs:
           sleep 16
           screencapture -x "$RUNNER_TEMP/shot13.png" || true
           ls -la ~/Downloads | head
+          pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
+          export IB_DATA_ROOT="$RUNNER_TEMP/d14"; rm -rf "$IB_DATA_ROOT"
+          IB_TEST_DRAG=1 IB_TEST_TABS="https://example.com,https://github.com,https://www.python.org" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app12.log" 2>&1 &
+          sleep 18
+          screencapture -x "$RUNNER_TEMP/shot14.png" || true
           echo "---- app3.log"; cat "$RUNNER_TEMP/app3.log" | head -20
           echo "---- app.log"; head -c 4000 "$RUNNER_TEMP/app.log"
           pgrep -fl IslamicBrowser || echo "NOT RUNNING"

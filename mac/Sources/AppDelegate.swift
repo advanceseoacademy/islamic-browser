@@ -208,6 +208,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if env["IB_TEST_PIN"] != nil {
             c.togglePin(1); c.togglePin(2); c.toggleMute(c.tabs.count - 1)
         }
+        if env["IB_TEST_DRAG"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { c.moveTab(1, 3) }
+        }
         if env["IB_TEST_MOVE"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { c.moveToNewWindow(c.tabs.count - 1) }
         }

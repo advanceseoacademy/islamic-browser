@@ -102,6 +102,7 @@ class MainForm : Form
         strip.SelectedChanged += Select;
         strip.CloseRequested += CloseTab;
         strip.TabContext += ShowTabMenu;
+        strip.TabMoved += MoveTab;
 
         BuildMenu();
         menuBtn.Click += (_, _) => menu.Show(menuBtn, new Point(menuBtn.Width, menuBtn.Height + S(4)), ToolStripDropDownDirection.BelowLeft);
