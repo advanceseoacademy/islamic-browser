@@ -11,7 +11,7 @@
 <meta property="og:image" content="/img/logo.png">
 <style>
 :root{--g:#0b3d2e;--g2:#14705a;--gold:#d4af37;--bg:#f4f8f5;--tx:#13322a;--mu:#5d776c;--card:#fff}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
+*{box-sizing:border-box}html{scroll-behavior:smooth;overflow-x:hidden}img{max-width:100%}
 body{margin:0;font-family:"Segoe UI","Nirmala UI",system-ui,sans-serif;background:var(--bg);color:var(--tx);line-height:1.6}
 a{color:inherit}
 .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
@@ -33,7 +33,7 @@ header.hero{background:radial-gradient(1200px 500px at 50% -100px,#1b8a6b55,tran
 section{padding:70px 0}
 h2{font-size:clamp(24px,3.4vw,34px);text-align:center;margin:0 0 8px}
 .lead{text-align:center;color:var(--mu);max-width:620px;margin:0 auto 38px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px}
 .card{background:var(--card);border-radius:16px;padding:24px;box-shadow:0 2px 12px #0000000f}
 .card .ic{font-size:30px}.card h3{margin:10px 0 6px;font-size:18px;color:var(--g2)}.card p{margin:0;color:var(--mu);font-size:15px}
 .alt{background:#e9f2ed}
@@ -58,7 +58,11 @@ footer{background:#071f17;color:#9fc1b4;text-align:center;padding:26px 0;font-si
 .bar{height:6px;border-radius:6px;background:#dbe8e1;overflow:hidden;margin:14px 0}.bar b{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--g2),var(--gold));animation:mv 1.2s infinite ease-in-out}
 @keyframes mv{0%{margin-left:-40%}100%{margin-left:100%}}
 .osnote{display:none;margin-top:12px;font-size:14px;background:#fff7dd;color:#5b4a00;border-radius:10px;padding:8px 14px;display:none}
-@media(max-width:760px){.two{grid-template-columns:1fr}nav a.l{display:none}}
+@media(max-width:760px){.two{grid-template-columns:1fr}nav a.l{display:none}
+ .wrap{padding:0 16px}header.hero{padding-top:44px}.hero .logo{width:84px;height:84px}
+ .btn{font-size:16px;padding:13px 22px;width:100%;justify-content:center}.hero .cta{flex-direction:column;align-items:stretch;max-width:340px;margin:0 auto}
+ section{padding:48px 0}.steps li{padding:16px 14px 16px 58px}.steps li:before{left:14px}.box{padding:24px 18px}
+ .shot{margin-top:32px;border-radius:10px 10px 0 0}nav .btn.sm{width:auto;padding:8px 16px;font-size:14px}}
 </style>
 </head>
 <body>
