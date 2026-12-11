@@ -7,12 +7,14 @@ record HistoryItem(string Title, string Url, DateTime Time);
 
 class AppSettings
 {
-    public string SearchEngine { get; set; } = "duckduckgo";
+    public string SearchEngine { get; set; } = "google";
     public bool Blocker { get; set; } = true;
     public bool Azan { get; set; } = true;
     public bool Chip { get; set; } = true;
     public int Method { get; set; } = 1;
     public string Theme { get; set; } = "auto";
+    public bool SavePasswords { get; set; } = true;
+    public bool AutoFill { get; set; } = true;
 }
 
 /// Small JSON-file persistence for settings, bookmarks and history.
@@ -54,9 +56,9 @@ static class Store
         var e = Uri.EscapeDataString(q);
         return Settings.SearchEngine switch
         {
-            "google" => "https://www.google.com/search?q=" + e,
+            "duckduckgo" => "https://duckduckgo.com/?q=" + e,
             "bing" => "https://www.bing.com/search?q=" + e,
-            _ => "https://duckduckgo.com/?q=" + e,
+            _ => "https://www.google.com/search?q=" + e,
         };
     }
 }

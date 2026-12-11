@@ -235,3 +235,25 @@ class ProgressLine : Control
     }
     protected override void Dispose(bool d) { if (d) t.Dispose(); base.Dispose(d); }
 }
+
+class TextButton : Button
+{
+    readonly bool primary;
+    public TextButton(string text, bool primary = false)
+    {
+        this.primary = primary; Text = text; FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0;
+        Cursor = Cursors.Hand; TabStop = false; Font = new Font("Segoe UI", 9.5f, primary ? FontStyle.Bold : FontStyle.Regular);
+        Recolor();
+    }
+    public void Recolor()
+    {
+        BackColor = primary ? Theme.Accent : Theme.Hover; ForeColor = primary ? Color.White : Theme.Text;
+        FlatAppearance.MouseOverBackColor = primary ? Theme.GreenLight : Theme.Press;
+        FlatAppearance.MouseDownBackColor = primary ? Theme.Green : Theme.Press;
+    }
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e); Region?.Dispose();
+        Region = new Region(Theme.Round(new Rectangle(0, 0, Width, Height), Height / 2));
+    }
+}

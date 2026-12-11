@@ -14,11 +14,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
   <ItemGroup>
     <None Update="home.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="extensions.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="passwords.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="history.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="settings.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="logo.png" CopyToOutputDirectory="PreserveNewest" />

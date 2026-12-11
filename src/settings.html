@@ -22,7 +22,7 @@ button{padding:9px 18px;border:0;border-radius:8px;background:#b3261e;color:#fff
 <main>
 <h2>সার্চ</h2>
 <div class="card"><div class="row"><div><b>ডিফল্ট সার্চ ইঞ্জিন</b><small>অ্যাড্রেস বার ও হোম পেজ থেকে সার্চ</small></div>
-<select id="SearchEngine"><option value="duckduckgo">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option></select></div></div>
+<select id="SearchEngine"><option value="google">Google</option><option value="duckduckgo">DuckDuckGo</option><option value="bing">Bing</option></select></div></div>
 
 <h2>চেহারা</h2>
 <div class="card"><div class="row"><div><b>থিম</b><small>ব্রাউজার ও ওয়েবসাইটের কালার মোড</small></div>
@@ -40,6 +40,13 @@ button{padding:9px 18px;border:0;border-radius:8px;background:#b3261e;color:#fff
 <select id="Method"><option value="1">University of Islamic Sciences, Karachi</option><option value="2">ISNA (North America)</option><option value="3">Muslim World League</option><option value="4">Umm al-Qura, Makkah</option><option value="5">Egyptian General Authority</option></select></div>
 </div>
 
+<h2>পাসওয়ার্ড</h2>
+<div class="card">
+<div class="row"><div><b>পাসওয়ার্ড সংরক্ষণের প্রস্তাব</b><small>লগইন করলে পাসওয়ার্ড সেভ করতে জিজ্ঞেস করবে</small></div><label class="sw"><input type="checkbox" id="SavePasswords"><span></span></label></div>
+<div class="row"><div><b>অটো-ফিল</b><small>সংরক্ষিত ইউজারনেম ও পাসওয়ার্ড নিজে থেকে বসাবে</small></div><label class="sw"><input type="checkbox" id="AutoFill"><span></span></label></div>
+<div class="row"><div><b>সংরক্ষিত পাসওয়ার্ড</b><small>দেখুন, কপি করুন বা মুছুন</small></div><a href="passwords.html" style="color:#14705a;font-weight:600">ম্যানেজ করুন →</a></div>
+</div>
+
 <h2>প্রাইভেসি</h2>
 <div class="card"><div class="row"><div><b>ব্রাউজিং ডেটা মুছুন</b><small>হিস্ট্রি, কুকি ও ক্যাশ মুছে ফেলে</small></div><button id="clear">মুছুন</button></div></div>
 </main><div id="toast"></div>
@@ -49,8 +56,8 @@ const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.style
 window.chrome?.webview?.addEventListener('message',e=>{const d=e.data;
  if(d.done==='clear'){toast('ব্রাউজিং ডেটা মুছে ফেলা হয়েছে');return}
  for(const k of ['SearchEngine','Method','Theme']) document.getElementById(k).value=d[k];
- for(const k of ['Blocker','Azan','Chip']) document.getElementById(k).checked=d[k];});
-for(const k of ['SearchEngine','Method','Theme','Blocker','Azan','Chip']){const el=document.getElementById(k);
+ for(const k of ['Blocker','Azan','Chip','SavePasswords','AutoFill']) document.getElementById(k).checked=d[k];});
+for(const k of ['SearchEngine','Method','Theme','Blocker','Azan','Chip','SavePasswords','AutoFill']){const el=document.getElementById(k);
  el.addEventListener('change',()=>{post({type:'set',key:k,value:el.type==='checkbox'?el.checked:k==='Method'?+el.value:el.value});toast('সংরক্ষিত হয়েছে')});}
 document.getElementById('clear').onclick=()=>{if(confirm('সব ব্রাউজিং ডেটা মুছে ফেলবেন?'))post({type:'clearData'})};
 post({type:'getSettings'});

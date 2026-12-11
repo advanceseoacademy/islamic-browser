@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Media;
 using System.Text.Json;
 using Microsoft.Win32;
+using System.Security.Cryptography;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -19,6 +20,7 @@ class MainForm : Form
     const string HomeUrl = "https://islamic.home/home.html";
     const string HistoryUrl = "https://islamic.home/history.html";
     const string ExtensionsUrl = "https://islamic.home/extensions.html";
+    const string PasswordsUrl = "https://islamic.home/passwords.html";
     const string SettingsUrl = "https://islamic.home/settings.html";
     readonly List<BTab> tabs = new();
     readonly TabStrip strip = new() { Dock = DockStyle.Top };
@@ -27,6 +29,10 @@ class MainForm : Form
     readonly Panel content = new() { Dock = DockStyle.Fill, BackColor = Color.White };
     readonly IconButton back = new("\uE72B"), fwd = new("\uE72A"), reload = new("\uE72C"), home = new("\uE80F"), menuBtn = new("\uE712"), starBtn = new("\uE734");
     readonly AddressBox address = new();
+    readonly Panel saveBar = new() { Dock = DockStyle.Top, Visible = false };
+    readonly Label saveLabel = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10f) };
+    readonly TextButton saveYes = new("সংরক্ষণ করুন", true), saveNo = new("এখন নয়"), saveNever = new("কখনো নয়");
+    (string origin, string user, string pass)? pendingSave;
     readonly Panel findBar = new() { Dock = DockStyle.Top, Visible = false };
     readonly TextBox findBox = new() { BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 10.5f) };
     readonly IconButton findPrev = new("\uE70E"), findNext = new("\uE70D"), findClose = new("\uE711");
@@ -55,7 +61,7 @@ class MainForm : Form
 
         strip.Height = S(40);
         toolbar.Height = S(48);
-        Controls.Add(content); Controls.Add(findBar); Controls.Add(progress); Controls.Add(toolbar); Controls.Add(strip);
+        Controls.Add(content); Controls.Add(findBar); Controls.Add(saveBar); Controls.Add(progress); Controls.Add(toolbar); Controls.Add(strip);
         foreach (Control c in new Control[] { back, fwd, reload, home, address, starBtn, prayerChip, updateChip, menuBtn }) toolbar.Controls.Add(c);
         toolbar.Resize += (_, _) => LayoutToolbar();
         LayoutToolbar();
@@ -75,6 +81,19 @@ class MainForm : Form
 
         BuildMenu();
         menuBtn.Click += (_, _) => menu.Show(menuBtn, new Point(menuBtn.Width, menuBtn.Height + S(4)), ToolStripDropDownDirection.BelowLeft);
+
+        saveBar.Height = S(46);
+        foreach (Control c in new Control[] { saveLabel, saveYes, saveNo, saveNever }) saveBar.Controls.Add(c);
+        saveBar.Resize += (_, _) =>
+        {
+            int h = S(32), y = (saveBar.Height - h) / 2, x = saveBar.Width - S(12);
+            foreach (var b in new[] { saveNever, saveNo, saveYes }) { int w = TextRenderer.MeasureText(b.Text, b.Font).Width + S(32); x -= w; b.SetBounds(x, y, w, h); x -= S(8); }
+            saveLabel.SetBounds(S(16), 0, Math.Max(100, x - S(16)), saveBar.Height);
+        };
+        saveBar.Paint += (_, e) => e.Graphics.DrawLine(new Pen(Theme.Hover), 0, saveBar.Height - 1, saveBar.Width, saveBar.Height - 1);
+        saveYes.Click += (_, _) => { if (pendingSave is { } p) Vault.Upsert(p.origin, p.user, p.pass); HideSaveBar(); };
+        saveNo.Click += (_, _) => HideSaveBar();
+        saveNever.Click += (_, _) => { if (pendingSave is { } p) Vault.SetNever(p.origin); HideSaveBar(); };
 
         findBar.Height = S(40);
         foreach (Control c in new Control[] { findBox, findPrev, findNext, findClose }) findBar.Controls.Add(c);
@@ -182,7 +201,8 @@ class MainForm : Form
         var mode = Store.Settings.Theme;
         Theme.Dark = mode == "dark" || (mode == "auto" && SystemDark());
         BackColor = Theme.Green; strip.BackColor = Theme.Green;
-        toolbar.BackColor = Theme.Surface; findBar.BackColor = Theme.Surface; content.BackColor = Theme.Surface;
+        toolbar.BackColor = Theme.Surface; findBar.BackColor = Theme.Surface; saveBar.BackColor = Theme.Surface;
+        saveLabel.ForeColor = Theme.Text; saveLabel.BackColor = Theme.Surface; saveYes.Recolor(); saveNo.Recolor(); saveNever.Recolor(); content.BackColor = Theme.Surface;
         foreach (var b in new[] { back, fwd, reload, home, menuBtn, starBtn, findPrev, findNext, findClose }) b.Recolor();
         address.Input.ForeColor = Theme.Text; address.Input.BackColor = Theme.Field; address.Invalidate();
         findBox.BackColor = Theme.Field; findBox.ForeColor = Theme.Text;
@@ -307,6 +327,7 @@ class MainForm : Form
             new ToolStripSeparator(),
             MI(Theme.Dark ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন", () => BeginInvoke(() =>
             { Store.Settings.Theme = Theme.Dark ? "light" : "dark"; Store.SaveSettings(); ApplyTheme(); })),
+            MI("পাসওয়ার্ড ম্যানেজার", async () => await AddTab(PasswordsUrl)),
             MI("এক্সটেনশন", async () => await AddTab(ExtensionsUrl)),
             MI("সেটিংস", async () => await AddTab(SettingsUrl), "Ctrl+,"),
             MI("Islamic Browser সম্পর্কে", () => MessageBox.Show(this,
@@ -336,6 +357,83 @@ class MainForm : Form
 
     // components bundled with the WebView2 runtime (PDF viewer, clipboard) — not user extensions
     static readonly HashSet<string> BuiltInExtensions = new() { "dgiklkfkllikcanfonkcabmbdfmgleag", "mhjfbmdgcfjbbpaeojofohoefgiehjai" };
+
+    const string PmScript = @"(()=>{
+ if(window.top!==window||location.hostname==='islamic.home')return;
+ const wv=window.chrome&&window.chrome.webview;if(!wv)return;
+ const send=m=>wv.postMessage(Object.assign({type:'__pm'},m));
+ const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'};
+ const pwField=()=>[...document.querySelectorAll('input[type=password]')].find(vis);
+ const userField=pw=>{const sc=pw.form||document;let u=null;
+  for(const i of sc.querySelectorAll('input:not([type]),input[type=text],input[type=email],input[type=tel]'))
+   if(vis(i)&&(pw.compareDocumentPosition(i)&Node.DOCUMENT_POSITION_PRECEDING))u=i;return u};
+ const seen=new WeakSet();
+ const ask=()=>{const pw=pwField();if(pw&&!seen.has(pw)&&!pw.value){seen.add(pw);send({a:'req'})}};
+ const setv=(el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);
+  el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))};
+ wv.addEventListener('message',e=>{const d=e.data;if(!d||d.__pm!=='fill')return;const pw=pwField();if(!pw)return;
+  const u=userField(pw);if(u&&d.u)setv(u,d.u);setv(pw,d.p)});
+ const snap=()=>{const pw=[...document.querySelectorAll('input[type=password]')].find(p=>p.value);if(!pw)return;
+  const u=userField(pw);send({a:'sub',u:u?u.value:'',p:pw.value})};
+ document.addEventListener('submit',snap,true);
+ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,input[type=submit],input[type=button],[role=button]');
+  if(b&&document.querySelector('input[type=password]'))snap()},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.type==='password')snap()},true);
+ let t;document.addEventListener('DOMContentLoaded',()=>{ask();
+  new MutationObserver(()=>{clearTimeout(t);t=setTimeout(ask,400)}).observe(document.documentElement,{childList:true,subtree:true})});
+ setTimeout(ask,700);
+})();";
+
+    static bool SecureOrigin(Uri u) => u.Scheme == "https" || u.Host == "localhost" || u.Host == "127.0.0.1";
+
+    // credentials traffic from ordinary web pages: the origin always comes from the browser (e.Source), never from the page's payload
+    void HandlePm(CoreWebView2 core, Uri src, string json)
+    {
+        try
+        {
+            using var d = JsonDocument.Parse(json);
+            var r = d.RootElement;
+            if (r.GetProperty("type").GetString() != "__pm") return;
+            var origin = Vault.OriginOf(src.GetLeftPart(UriPartial.Authority));
+            switch (r.GetProperty("a").GetString())
+            {
+                case "req":
+                    if (!Store.Settings.AutoFill || !SecureOrigin(src)) return;
+                    if (Vault.Best(origin) is { } c)
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new Dictionary<string, string> { ["__pm"] = "fill", ["u"] = c.Username, ["p"] = c.Password }));
+                    break;
+                case "sub":
+                    if (!Store.Settings.SavePasswords || Vault.IsNever(origin)) return;
+                    var u = r.GetProperty("u").GetString() ?? ""; var p = r.GetProperty("p").GetString() ?? "";
+                    if (p.Length == 0) return;
+                    var ex = Vault.Find(origin, u);
+                    if (ex != null && ex.Password == p) return;
+                    pendingSave = (origin, u, p);
+                    var host = new Uri(origin).Host;
+                    saveLabel.Text = ex != null ? $"{host} এর পাসওয়ার্ড আপডেট করবেন? ({u})" : $"{host} এর জন্য পাসওয়ার্ড সংরক্ষণ করবেন? ({(u.Length > 0 ? u : "ইউজারনেম নেই")})";
+                    saveYes.Text = ex != null ? "আপডেট করুন" : "সংরক্ষণ করুন";
+                    saveBar.Visible = true; saveBar.PerformLayout(); saveBar.Height = S(46);
+                    break;
+            }
+        }
+        catch { }
+    }
+
+    void HideSaveBar() { saveBar.Visible = false; pendingSave = null; }
+
+    System.Windows.Forms.Timer? clipTimer;
+    void CopySecret(string secret)
+    {
+        Clipboard.SetText(secret);
+        clipTimer?.Stop();
+        clipTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+        clipTimer.Tick += (_, _) =>
+        {
+            clipTimer!.Stop();
+            try { if (Clipboard.ContainsText() && Clipboard.GetText() == secret) Clipboard.Clear(); } catch { }
+        };
+        clipTimer.Start();
+    }
 
     static async Task SendExtensions(CoreWebView2 core, string? error = null)
     {
@@ -387,6 +485,29 @@ class MainForm : Form
                     if (ext != null) await ext.RemoveAsync();
                     await SendExtensions(core); break;
                 }
+                case "getPasswords":
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new { passwords = Vault.All().Select(c => new { origin = c.Origin, username = c.Username, updated = c.Updated }) })); break;
+                case "revealPassword":
+                case "copyPassword":
+                {
+                    var ro = r.GetProperty("origin").GetString() ?? ""; var ru = r.GetProperty("username").GetString() ?? "";
+                    var cr = Vault.Find(ro, ru); if (cr == null) break;
+                    var copy = r.GetProperty("type").GetString() == "copyPassword";
+                    if (MessageBox.Show(this, copy ? $"{ro} এর পাসওয়ার্ড কপি করবেন?" : $"{ro} এর পাসওয়ার্ড দেখাবেন?", "নিশ্চিত করুন",
+                            MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) break;
+                    if (copy) { CopySecret(cr.Password); core.PostWebMessageAsJson("{\"copied\":true}"); }
+                    else core.PostWebMessageAsJson(JsonSerializer.Serialize(new { reveal = new { origin = ro, username = ru, password = cr.Password } }));
+                    break;
+                }
+                case "deletePassword":
+                    Vault.Delete(r.GetProperty("origin").GetString() ?? "", r.GetProperty("username").GetString() ?? ""); break;
+                case "addPassword":
+                {
+                    var ao = Vault.OriginOf(r.GetProperty("origin").GetString() ?? ""); var au = r.GetProperty("username").GetString() ?? "";
+                    var ap = r.GetProperty("password").GetString() ?? "";
+                    if (ao.Length > 0 && ap.Length > 0) Vault.Upsert(ao, au, ap);
+                    break;
+                }
                 case "search": core.Navigate(Store.SearchUrl(r.GetProperty("q").GetString() ?? "")); break;
                 case "clearData":
                     await core.Profile.ClearBrowsingDataAsync();
@@ -397,9 +518,11 @@ class MainForm : Form
                     var v = r.GetProperty("value"); var st = Store.Settings;
                     switch (r.GetProperty("key").GetString())
                     {
-                        case "SearchEngine": st.SearchEngine = v.GetString() ?? "duckduckgo"; break;
+                        case "SearchEngine": st.SearchEngine = v.GetString() ?? "google"; break;
                         case "Blocker": st.Blocker = v.GetBoolean(); Blocker.Enabled = st.Blocker; break;
                         case "Theme": st.Theme = v.GetString() ?? "auto"; ApplyTheme(); break;
+                        case "SavePasswords": st.SavePasswords = v.GetBoolean(); break;
+                        case "AutoFill": st.AutoFill = v.GetBoolean(); break;
                         case "Azan": st.Azan = v.GetBoolean(); break;
                         case "Chip": st.Chip = v.GetBoolean(); LayoutToolbar(); break;
                         case "Method": st.Method = v.GetInt32(); _ = RefreshPrayers(); break;
@@ -462,6 +585,7 @@ class MainForm : Form
         };
 
         core.SetVirtualHostNameToFolderMapping("islamic.home", AppContext.BaseDirectory, CoreWebView2HostResourceAccessKind.Allow);
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(PmScript);
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += (_, e) =>
         {
@@ -488,8 +612,9 @@ class MainForm : Form
         };
         core.WebMessageReceived += (_, e) =>
         {
-            if (Uri.TryCreate(e.Source, UriKind.Absolute, out var su) && su.Host == "islamic.home")
-                HandleMessage(core, e.WebMessageAsJson);
+            if (!Uri.TryCreate(e.Source, UriKind.Absolute, out var su)) return;
+            if (su.Host == "islamic.home") HandleMessage(core, e.WebMessageAsJson);
+            else HandlePm(core, su, e.WebMessageAsJson);
         };
         core.HistoryChanged += (_, _) => { if (Cur == tab) UpdateChrome(); };
         core.SourceChanged += (_, _) => { if (Cur == tab) UpdateChrome(); };
