@@ -6,22 +6,38 @@ record PrayerTimes(string City, Dictionary<string, TimeSpan> Times);
 
 static class PrayerService
 {
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    static readonly HttpClient Http = CreateHttp();
+    static HttpClient CreateHttp() { var h = new HttpClient { Timeout = TimeSpan.FromSeconds(10) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("IslamicBrowser/1.5"); return h; }
     public static readonly string[] Names = { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
     public static readonly Dictionary<string, string> Bn = new()
     { ["Fajr"] = "ফজর", ["Dhuhr"] = "যোহর", ["Asr"] = "আসর", ["Maghrib"] = "মাগরিব", ["Isha"] = "এশা" };
 
+    static bool Num(JsonElement r, string name, out double v)
+    {
+        v = 0;
+        if (!r.TryGetProperty(name, out var e)) return false;
+        return e.ValueKind == JsonValueKind.Number ? e.TryGetDouble(out v)
+            : e.ValueKind == JsonValueKind.String && double.TryParse(e.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v);
+    }
+
     public static async Task<PrayerTimes> LoadAsync(int method = 1)
     {
         double lat = 23.8103, lon = 90.4125; string city = "Dhaka";
-        try
+        // several free IP-geolocation services; ipapi.co is last because it often answers non-browser clients with a Cloudflare challenge
+        foreach (var u in new[] { "https://ipwho.is/", "https://get.geojs.io/v1/ip/geo.json", "https://ipapi.co/json/" })
         {
-            using var d = JsonDocument.Parse(await Http.GetStringAsync("https://ipapi.co/json/"));
-            lat = d.RootElement.GetProperty("latitude").GetDouble();
-            lon = d.RootElement.GetProperty("longitude").GetDouble();
-            city = d.RootElement.GetProperty("city").GetString() ?? city;
+            try
+            {
+                using var d = JsonDocument.Parse(await Http.GetStringAsync(u));
+                var r = d.RootElement;
+                if (r.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.False) continue;
+                if (!Num(r, "latitude", out var la) || !Num(r, "longitude", out var lo) || (la == 0 && lo == 0)) continue;
+                lat = la; lon = lo;
+                if (r.TryGetProperty("city", out var c) && c.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(c.GetString())) city = c.GetString()!;
+                break;
+            }
+            catch { /* try the next service; fall back to Dhaka */ }
         }
-        catch { /* fall back to Dhaka */ }
 
         var url = FormattableString.Invariant(
             $"https://api.aladhan.com/v1/timings?latitude={lat}&longitude={lon}&method={method}&school=1");

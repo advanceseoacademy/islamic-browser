@@ -10,10 +10,16 @@ enum PrayerService {
 
     static func load(method: Int) async -> PrayerTimes? {
         var lat = 23.8103, lon = 90.4125, city = "Dhaka"
-        if let (d, _) = try? await URLSession.shared.data(from: URL(string: "https://ipapi.co/json/")!),
-           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-           let la = j["latitude"] as? Double, let lo = j["longitude"] as? Double {
-            lat = la; lon = lo; city = (j["city"] as? String) ?? city
+        // several free IP-geolocation services; ipapi.co is last because it often answers non-browser clients with a Cloudflare challenge
+        for u in ["https://ipwho.is/", "https://get.geojs.io/v1/ip/geo.json", "https://ipapi.co/json/"] {
+            guard let url = URL(string: u), let (d, _) = try? await URLSession.shared.data(from: url),
+                  let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (j["success"] as? Bool) != false else { continue }
+            func num(_ k: String) -> Double? { (j[k] as? Double) ?? (j[k] as? String).flatMap(Double.init) }
+            if let la = num("latitude"), let lo = num("longitude"), la != 0 || lo != 0 {
+                lat = la; lon = lo
+                if let c = j["city"] as? String, !c.isEmpty { city = c }
+                break
+            }
         }
         guard let url = URL(string: "https://api.aladhan.com/v1/timings?latitude=\(lat)&longitude=\(lon)&method=\(method)&school=1"),
               let (d, _) = try? await URLSession.shared.data(from: url),

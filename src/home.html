@@ -84,8 +84,13 @@ if(wv){wv.addEventListener('message',e=>{if(e.data&&e.data.suggestions&&e.data.i
 sf.addEventListener('submit',e=>{if(!wv)return;e.preventDefault();const q=sf.q.value.trim();if(q)wv.postMessage({type:'search',q})});
 const getSt=()=>new Promise(r=>{if(!wv)return r({Method:1});const t=setTimeout(()=>r({Method:1}),1200);
  wv.addEventListener('message',e=>{clearTimeout(t);r(e.data)},{once:true});wv.postMessage({type:'getSettings'})});
+async function locate(){ // several free IP-geolocation services; ipapi.co is last because it often answers non-browser clients with a Cloudflare challenge
+ for(const u of ['https://ipwho.is/','https://get.geojs.io/v1/ip/geo.json','https://ipapi.co/json/']){
+  try{const j=await (await fetch(u)).json();const la=+j.latitude,lo=+j.longitude;
+   if(j.success!==false&&isFinite(la)&&isFinite(lo)&&(la||lo))return{lat:la,lon:lo,c:j.city||''}}catch{}}
+ return null}
 (async()=>{const st=await getSt();let lat=23.8103,lon=90.4125,c="ঢাকা";
- try{const j=await (await fetch('https://ipapi.co/json/')).json();lat=j.latitude;lon=j.longitude;c=j.city;}catch{}
+ const L=await locate();if(L){lat=L.lat;lon=L.lon;c=L.c||c}else c+=" (ডিফল্ট)";
  const q=qibla(lat,lon);needle.style.transform=`rotate(${q}deg)`;qdeg.textContent=q.toFixed(1)+"° ("+c+")";
  city.textContent="– "+c;
  try{const j=await (await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=${st.Method||1}&school=1`)).json();
