@@ -26,6 +26,12 @@ jobs:
           pgrep -fl IslamicBrowser || echo "NOT RUNNING"
           cp "$RUNNER_TEMP"/shot*.png mac/dist/ || true
         continue-on-error: true
+      - name: Crash reports
+        if: always()
+        run: |
+          sleep 3
+          for f in ~/Library/Logs/DiagnosticReports/IslamicBrowser*; do echo "=== $f"; head -c 6000 "$f" | grep -E "exception|termination|Application Specific|Thread 0 Crashed|^[0-9]+ +IslamicBrowser|asi|reason" | head -40; done || true
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         with:
           name: islamic-browser-mac
