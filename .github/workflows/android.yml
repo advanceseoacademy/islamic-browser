@@ -66,6 +66,7 @@ jobs:
         with:
           api-level: 33
           arch: x86_64
+          profile: pixel_5
           target: google_apis
           disable-animations: true
           script: bash android/ci-test.sh out/IslamicBrowser-android.apk shots
