@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><title>বুকমার্ক</title><link rel="icon" href="logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Nirmala UI,sans-serif;background:#f3f7f4;color:#13322a}
+header{background:linear-gradient(135deg,#0b3d2e,#14705a);color:#fff;padding:20px 28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header img{width:44px;height:44px;border-radius:10px}header h1{margin:0;font-size:22px;flex:1}
+header input{padding:10px 16px;border-radius:22px;border:0;font-size:15px;width:280px}
+main{max-width:860px;margin:18px auto;padding:0 16px}
+.cnt{margin:4px 6px 10px;color:#0b6b52;font-size:14px}
+.card{background:#fff;border-radius:14px;box-shadow:0 2px 8px #0001;overflow:hidden}
+.it{display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid #eef3f0;cursor:pointer}
+.it:last-child{border:0}.it:hover{background:#e6f4ee}
+.st{color:#d4af37;font-size:18px;flex:none}.b{flex:1;min-width:0}
+.b b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b small{color:#6b8279;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x{border:0;background:none;font-size:16px;cursor:pointer;color:#6b8279;border-radius:50%;width:30px;height:30px}.x:hover{background:#0001}
+.empty{text-align:center;padding:60px;color:#6b8279;line-height:1.8}
+@media(prefers-color-scheme:dark){body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.it{border-color:#244036}.it:hover{background:#1d3a2f}.cnt{color:#4fc3a1}.b small,.x,.empty{color:#8fb0a2}}
+</style></head><body>
+<header><img src="logo.png" alt=""><h1>⭐ বুকমার্ক</h1><input id="q" placeholder="বুকমার্কে খুঁজুন..."></header>
+<main><div class="cnt" id="c"></div><div id="m"></div></main>
+<script>
+const wv=window.chrome&&window.chrome.webview;let all=[];
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){const f=q.value.toLowerCase();const items=all.filter(h=>(h.Title+h.Url).toLowerCase().includes(f));
+ c.textContent=all.length?`মোট ${all.length} টি বুকমার্ক`:'';
+ if(!items.length){m.innerHTML='<div class="empty">'+(all.length?'কিছু পাওয়া যায়নি':'কোনো বুকমার্ক নেই<br>যেকোনো পেজে গিয়ে ☆ চাপুন বা Ctrl+D দিন')+'</div>';return}
+ m.innerHTML='<div class="card">'+items.map(h=>`<div class="it" data-u="${esc(h.Url)}"><span class="st">★</span><span class="b"><b>${esc(h.Title||h.Url)}</b><small>${esc(h.Url)}</small></span><button class="x" title="মুছুন">✕</button></div>`).join('')+'</div>'}
+m.addEventListener('click',e=>{const it=e.target.closest('.it');if(!it)return;const u=it.dataset.u;
+ if(e.target.classList.contains('x')){wv.postMessage({type:'deleteBookmark',url:u});all=all.filter(h=>h.Url!==u);render()}else location.href=u});
+q.oninput=render;
+wv&&wv.addEventListener('message',e=>{if(e.data.bookmarks){all=e.data.bookmarks;render()}});
+wv&&wv.postMessage({type:'getBookmarks'});
+</script></body></html>

@@ -19,6 +19,7 @@ class AppSettings
     public bool AutoFill { get; set; } = true;
     public bool RestoreTabs { get; set; } = true;
     public bool SearchSuggest { get; set; } = true;
+    public bool BookmarksBar { get; set; } = true;
 }
 
 /// Small JSON-file persistence for settings, bookmarks and history.

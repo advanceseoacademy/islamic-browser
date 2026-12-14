@@ -425,3 +425,85 @@ class SuggestPopup : Panel
         Region?.Dispose(); Region = new Region(Theme.Round(new Rectangle(0, 0, Width, Height), S(12)));
     }
 }
+
+/// Chrome-style bookmarks bar: one chip per bookmark, overflow chevron for the rest.
+class BookmarkBar : Control
+{
+    public Func<List<Bookmark>> Source = () => new();
+    public event Action<Bookmark, bool>? OpenRequested;        // (bookmark, inNewTab)
+    public event Action<Bookmark, Point>? ItemContext;
+    public event Action<List<Bookmark>, Point>? OverflowRequested;
+    public event Action? ManageRequested;
+    readonly List<(Rectangle r, Bookmark b)> hits = new();
+    Rectangle more; List<Bookmark> hidden = new(); int hover = -1; bool hoverMore;
+    readonly Font font = new("Segoe UI", 9.5f);
+    Font? iconFont;
+
+    public BookmarkBar() { DoubleBuffered = true; SetStyle(ControlStyles.ResizeRedraw, true); }
+    int S(int v) => v * DeviceDpi / 96;
+    Font Icons => iconFont ??= new Font(Theme.IconFont, 9f);
+    static string Label(Bookmark b)
+    {
+        var t = string.IsNullOrWhiteSpace(b.Title) ? b.Url.Replace("https://", "").Replace("http://", "").TrimEnd('/') : b.Title.Trim();
+        return t.Length > 24 ? t[..24] + "…" : t;
+    }
+
+    void Relayout()
+    {
+        hits.Clear(); hidden = new(); more = Rectangle.Empty;
+        var list = Source(); int x = S(10), h = Height - S(8), y = S(4), limit = Width - S(44);
+        for (int i = 0; i < list.Count; i++)
+        {
+            int w = TextRenderer.MeasureText(Label(list[i]), font).Width + S(40);
+            if (x + w > limit && i < list.Count) { hidden = list.Skip(i).ToList(); break; }
+            hits.Add((new Rectangle(x, y, w, h), list[i])); x += w + S(2);
+        }
+        if (hidden.Count > 0) more = new Rectangle(Width - S(38), y, S(30), h);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Theme.Surface);
+        using (var line = new Pen(Theme.Hover)) g.DrawLine(line, 0, Height - 1, Width, Height - 1);
+        Relayout();
+        if (hits.Count == 0)
+        {
+            TextRenderer.DrawText(g, "বুকমার্ক নেই — পেজে গিয়ে ☆ চাপুন বা Ctrl+D দিন", font, new Rectangle(S(12), 0, Width - S(24), Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            return;
+        }
+        for (int i = 0; i < hits.Count; i++)
+        {
+            var (r, b) = hits[i];
+            if (i == hover) { using var p = Theme.Round(r, S(8)); using var br = new SolidBrush(Theme.Hover); g.FillPath(br, p); }
+            TextRenderer.DrawText(g, "", Icons, new Rectangle(r.X + S(8), r.Y, S(18), r.Height), Theme.Gold, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, Label(b), font, new Rectangle(r.X + S(28), r.Y, r.Width - S(30), r.Height), Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        }
+        if (hidden.Count > 0)
+        {
+            if (hoverMore) { using var p = Theme.Round(more, S(8)); using var br = new SolidBrush(Theme.Hover); g.FillPath(br, p); }
+            TextRenderer.DrawText(g, "", Icons, more, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+    }
+
+    int HitAt(Point p) { for (int i = 0; i < hits.Count; i++) if (hits[i].r.Contains(p)) return i; return -1; }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        int h = HitAt(e.Location); bool m = hidden.Count > 0 && more.Contains(e.Location);
+        if (h != hover || m != hoverMore) { hover = h; hoverMore = m; Cursor = (h >= 0 || m) ? Cursors.Hand : Cursors.Default; Invalidate(); }
+        base.OnMouseMove(e);
+    }
+    protected override void OnMouseLeave(EventArgs e) { hover = -1; hoverMore = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        int i = HitAt(e.Location);
+        if (i >= 0)
+        {
+            if (e.Button == MouseButtons.Left) OpenRequested?.Invoke(hits[i].b, ModifierKeys.HasFlag(Keys.Control));
+            else if (e.Button == MouseButtons.Middle) OpenRequested?.Invoke(hits[i].b, true);
+            else if (e.Button == MouseButtons.Right) ItemContext?.Invoke(hits[i].b, e.Location);
+        }
+        else if (hidden.Count > 0 && more.Contains(e.Location) && e.Button == MouseButtons.Left) OverflowRequested?.Invoke(hidden, new Point(more.Left, Height));
+        else if (e.Button == MouseButtons.Right) ManageRequested?.Invoke();
+        base.OnMouseUp(e);
+    }
+}

@@ -19,6 +19,8 @@ class BTab
 class MainForm : Form
 {
     const string HomeUrl = "https://islamic.home/home.html";
+    const string BookmarksUrl = "https://islamic.home/bookmarks.html";
+    readonly BookmarkBar bmBar = new() { Dock = DockStyle.Top, Height = 34 * 96 / 96 };
     const string HistoryUrl = "https://islamic.home/history.html";
     const string ExtensionsUrl = "https://islamic.home/extensions.html";
     const string PasswordsUrl = "https://islamic.home/passwords.html";
@@ -69,7 +71,7 @@ class MainForm : Form
 
         strip.Height = S(40);
         toolbar.Height = S(48);
-        Controls.Add(content); content.Controls.Add(findBar); Controls.Add(saveBar); Controls.Add(progress); Controls.Add(toolbar); Controls.Add(strip);
+        Controls.Add(content); content.Controls.Add(findBar); Controls.Add(saveBar); Controls.Add(progress); Controls.Add(bmBar); Controls.Add(toolbar); Controls.Add(strip);
         foreach (Control c in new Control[] { back, fwd, reload, home, address, starBtn, prayerChip, updateChip, menuBtn }) toolbar.Controls.Add(c);
         toolbar.Resize += (_, _) => LayoutToolbar();
         LayoutToolbar();
@@ -123,6 +125,16 @@ class MainForm : Form
         saveNo.Click += (_, _) => HideSaveBar();
         saveNever.Click += (_, _) => { if (pendingSave is { } p) Vault.SetNever(p.origin); HideSaveBar(); };
 
+        bmBar.Height = S(34); bmBar.Visible = Store.Settings.BookmarksBar; bmBar.Source = () => Store.Bookmarks;
+        bmBar.OpenRequested += (b, nt) => { if (nt) _ = AddTab(b.Url); else Navigate(b.Url); };
+        bmBar.ItemContext += ShowBookmarkMenu;
+        bmBar.OverflowRequested += (list, pt) =>
+        {
+            var m = NewPopupMenu();
+            foreach (var b in list.Take(40)) { var bb = b; m.Items.Add(MI(Short(bb.Title.Length > 0 ? bb.Title : bb.Url, 40), () => Navigate(bb.Url))); }
+            Round(m); m.Show(bmBar, pt);
+        };
+        bmBar.ManageRequested += () => _ = AddTab(BookmarksUrl);
         findBar.Size = new Size(S(388), S(48));
         foreach (Control c in new Control[] { findBox, findCount, findCase, findPrev, findNext, findClose }) findBar.Controls.Add(c);
         findBar.Resize += (_, _) => LayoutFind();
@@ -192,6 +204,8 @@ class MainForm : Form
                 case Keys.P: Cur?.View.CoreWebView2?.ShowPrintUI(); return true;
                 case Keys.F: ShowFind(); return true;
                 case Keys.H: _ = AddTab(HistoryUrl); return true;
+                case Keys.B when shift: ToggleBookmarksBar(); return true;
+                case Keys.O when shift: _ = AddTab(BookmarksUrl); return true;
                 case Keys.R: Cur?.View.Reload(); return true;
                 case Keys.Oemplus: case Keys.Add: Zoom(+0.1); return true;
                 case Keys.OemMinus: case Keys.Subtract: Zoom(-0.1); return true;
@@ -301,7 +315,7 @@ class MainForm : Form
         var mode = Store.Settings.Theme;
         Theme.Dark = mode == "dark" || (mode == "auto" && SystemDark());
         BackColor = Theme.Green; strip.BackColor = Theme.Green;
-        toolbar.BackColor = Theme.Surface; findBar.BackColor = Theme.Surface; saveBar.BackColor = Theme.Surface;
+        toolbar.BackColor = Theme.Surface; bmBar.BackColor = Theme.Surface; findBar.BackColor = Theme.Surface; saveBar.BackColor = Theme.Surface;
         saveLabel.ForeColor = Theme.Text; saveLabel.BackColor = Theme.Surface; saveYes.Recolor(); saveNo.Recolor(); saveNever.Recolor(); content.BackColor = Theme.Surface;
         foreach (var b in new[] { back, fwd, reload, home, menuBtn, starBtn, findPrev, findNext, findClose }) b.Recolor();
         popup.BackColor = Theme.MenuBg;
@@ -311,7 +325,7 @@ class MainForm : Form
         if (prayers != null) Tick();
         menu.Items.Clear(); BuildMenu();
         if (IsHandleCreated) Theme.StyleTitleBar(Handle);
-        strip.Invalidate(); progress.Invalidate(); findBar.Invalidate();
+        strip.Invalidate(); progress.Invalidate(); findBar.Invalidate(); bmBar.Invalidate();
         var scheme = mode == "dark" ? CoreWebView2PreferredColorScheme.Dark : mode == "light" ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Auto;
         foreach (var t in tabs) if (t.View.CoreWebView2 != null) t.View.CoreWebView2.Profile.PreferredColorScheme = scheme;
         UpdateChrome();
@@ -388,11 +402,13 @@ class MainForm : Form
         {
             bm.DropDownItems.Clear();
             bm.DropDownItems.Add(MI("এই পেজ বুকমার্ক করুন / সরান", ToggleBookmark, "Ctrl+D"));
+            bm.DropDownItems.Add(MI("সব বুকমার্ক দেখুন", () => _ = AddTab(BookmarksUrl), "Ctrl+Shift+O"));
+            bm.DropDownItems.Add(MI(Store.Settings.BookmarksBar ? "বুকমার্ক বার লুকান" : "বুকমার্ক বার দেখান", ToggleBookmarksBar, "Ctrl+Shift+B"));
             bm.DropDownItems.Add(MI("Chrome থেকে বুকমার্ক ইমপোর্ট...", () =>
             {
                 using var d = new OpenFileDialog { Title = "Chrome থেকে এক্সপোর্ট করা বুকমার্ক (HTML) বাছুন", Filter = "HTML ফাইল (*.html;*.htm)|*.html;*.htm" };
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                try { var n = Importer.Bookmarks(d.FileName); MessageBox.Show(this, $"{n} টি বুকমার্ক ইমপোর্ট হয়েছে।", "ইমপোর্ট", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+                try { var n = Importer.Bookmarks(d.FileName); RefreshBookmarks(); MessageBox.Show(this, $"{n} টি বুকমার্ক ইমপোর্ট হয়েছে।", "ইমপোর্ট", MessageBoxButtons.OK, MessageBoxIcon.Information); }
                 catch (Exception ex) { MessageBox.Show(this, "ইমপোর্ট ব্যর্থ: " + ex.Message, "ইমপোর্ট", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             }));
             if (Store.Bookmarks.Count > 0) bm.DropDownItems.Add(new ToolStripSeparator());
@@ -455,7 +471,7 @@ class MainForm : Form
         var ex = Store.Bookmarks.FirstOrDefault(b => b.Url == url);
         if (ex != null) Store.Bookmarks.Remove(ex);
         else Store.Bookmarks.Insert(0, new Bookmark(core.DocumentTitle, url));
-        Store.SaveBookmarks(); UpdateChrome();
+        Store.SaveBookmarks(); RefreshBookmarks();
     }
 
     void Zoom(double delta)
@@ -579,6 +595,9 @@ class MainForm : Form
                     if (Uri.TryCreate(gu, UriKind.Absolute, out var gx) && (gx.Scheme == "http" || gx.Scheme == "https")) core.Navigate(gu);
                     break;
                 }
+                case "getBookmarks": core.PostWebMessageAsJson(JsonSerializer.Serialize(new { bookmarks = Store.Bookmarks })); break;
+                case "deleteBookmark":
+                    var bu = r.GetProperty("url").GetString(); Store.Bookmarks.RemoveAll(b => b.Url == bu); Store.SaveBookmarks(); RefreshBookmarks(); break;
                 case "getHistory":
                     core.PostWebMessageAsJson(JsonSerializer.Serialize(new { history = Enumerable.Reverse(Store.History).Take(500) })); break;
                 case "deleteHistory":
@@ -889,6 +908,20 @@ class MainForm : Form
         }
         Select(tabs.IndexOf(keep));
     }
+
+    ContextMenuStrip NewPopupMenu() => new() { Font = new Font("Segoe UI", 10f), ShowImageMargin = false, Renderer = new MenuRenderer(), BackColor = Theme.MenuBg, MinimumSize = new Size(S(240), 0), Padding = new Padding(0, 6, 0, 6) };
+    void RefreshBookmarks() { bmBar.Visible = Store.Settings.BookmarksBar; bmBar.Invalidate(); UpdateChrome(); }
+    void ShowBookmarkMenu(Bookmark b, Point loc)
+    {
+        var m = NewPopupMenu();
+        m.Items.Add(MI("নতুন ট্যাবে খুলুন", () => _ = AddTab(b.Url)));
+        m.Items.Add(MI("URL কপি করুন", () => { try { Clipboard.SetText(b.Url); } catch { } }));
+        m.Items.Add(new ToolStripSeparator());
+        m.Items.Add(MI("বুকমার্ক মুছুন", () => { Store.Bookmarks.Remove(b); Store.SaveBookmarks(); RefreshBookmarks(); }));
+        m.Items.Add(MI("সব বুকমার্ক ম্যানেজ করুন", () => _ = AddTab(BookmarksUrl)));
+        Round(m); m.Show(bmBar, loc);
+    }
+    void ToggleBookmarksBar() { Store.Settings.BookmarksBar = !Store.Settings.BookmarksBar; Store.SaveSettings(); RefreshBookmarks(); }
 
     void ShowTabMenu(int i, Point loc)
     {

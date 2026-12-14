@@ -22,6 +22,7 @@
     <None Update="extensions.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="passwords.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="history.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="bookmarks.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="settings.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
