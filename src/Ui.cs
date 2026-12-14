@@ -61,12 +61,38 @@ class TabStrip : Control
     public event Action? NewTabRequested;
     public event Action<int, Point>? TabContext;
     public event Action<int, int>? TabMoved;     // drag-reorder: (from, to)
-    int dragFrom = -1, dragStartX; bool dragging;
+    int dragFrom = -1, dragStartX, grabOff, dragX; bool dragging;
+    readonly Dictionary<TabItem, float> slide = new();     // easing offsets so neighbours glide into place
+    readonly System.Windows.Forms.Timer anim = new() { Interval = 15 };
     int hover = -1; bool hoverClose, hoverPlus;
     readonly Font font = new("Segoe UI", 9f);
     Font? iconFont;
 
-    public TabStrip() { DoubleBuffered = true; BackColor = Theme.Green; SetStyle(ControlStyles.ResizeRedraw, true); }
+    public TabStrip()
+    {
+        DoubleBuffered = true; BackColor = Theme.Green; SetStyle(ControlStyles.ResizeRedraw, true);
+        anim.Tick += (_, _) =>
+        {
+            foreach (var k in slide.Keys.ToList()) { var v = slide[k] * 0.72f; if (Math.Abs(v) < 0.6f) slide.Remove(k); else slide[k] = v; }
+            if (slide.Count == 0 && !dragging) anim.Stop();
+            Invalidate();
+        };
+    }
+
+    // Where a tab is actually painted: dragged tab follows the mouse, others ease from their old slot.
+    Rectangle PaintRect(int i)
+    {
+        var r = TabRect(i);
+        if (dragging && i == dragFrom) { r.X = DragLimit(i, dragX - grabOff); return r; }
+        if (slide.TryGetValue(Items[i], out var d)) r.X += (int)d;
+        return r;
+    }
+    int DragLimit(int i, int x)
+    {
+        int pins = Items.Count(t => t.Pinned), lo, hi;
+        if (Items[i].Pinned) { lo = 0; hi = pins - 1; } else { lo = pins; hi = Items.Count - 1; }
+        return Math.Clamp(x, TabRect(Math.Max(lo, 0)).X, TabRect(Math.Max(hi, 0)).X);
+    }
 
     int S(int v) => v * DeviceDpi / 96;
     Font Icons(float pt) => iconFont ??= new Font(Theme.IconFont, pt);
@@ -89,9 +115,11 @@ class TabStrip : Control
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Theme.Green);
-        for (int i = 0; i < Items.Count; i++)
+        var order = Enumerable.Range(0, Items.Count).Where(k => !(dragging && k == dragFrom)).ToList();
+        if (dragging && dragFrom >= 0 && dragFrom < Items.Count) order.Add(dragFrom);   // dragged tab on top
+        foreach (int i in order)
         {
-            var r = TabRect(i); bool sel = i == Selected;
+            var r = PaintRect(i); bool sel = i == Selected;
             if (sel)
             {
                 using var p = Theme.Round(r, S(10), true); using var b = new SolidBrush(Theme.Surface); g.FillPath(b, p);
@@ -147,22 +175,37 @@ class TabStrip : Control
     {
         if (e.Button == MouseButtons.Left && dragFrom >= 0 && dragFrom < Items.Count)
         {
-            if (!dragging && Math.Abs(e.X - dragStartX) > S(6)) dragging = true;
+            if (!dragging && Math.Abs(e.X - dragStartX) > S(6)) { dragging = true; anim.Start(); }
             if (dragging)
             {
-                int to = e.X < TabRect(0).X ? 0 : Items.Count - 1;
-                for (int j = 0; j < Items.Count; j++) { var r = TabRect(j); if (e.X >= r.X && e.X < r.Right + S(2)) { to = j; break; } }
+                dragX = e.X;
+                int cx = DragLimit(dragFrom, dragX - grabOff) + TabRect(dragFrom).Width / 2;   // centre of dragged tab
+                int to = cx < TabRect(0).X ? 0 : Items.Count - 1;
+                for (int j = 0; j < Items.Count; j++) { var r = TabRect(j); if (cx >= r.X && cx < r.Right + S(2)) { to = j; break; } }
                 int pins = Items.Count(t => t.Pinned);
                 to = Items[dragFrom].Pinned ? Math.Min(to, pins - 1) : Math.Max(to, pins);
-                if (to >= 0 && to < Items.Count && to != dragFrom) { var from = dragFrom; dragFrom = to; TabMoved?.Invoke(from, to); }
-                Cursor = Cursors.SizeWE;
+                if (to >= 0 && to < Items.Count && to != dragFrom)
+                {
+                    var before = Items.ToDictionary(t => t, t => TabRect(Items.IndexOf(t)).X);
+                    var from = dragFrom; var moving = Items[from]; dragFrom = to; TabMoved?.Invoke(from, to);
+                    for (int k = 0; k < Items.Count; k++)
+                        if (Items[k] != moving && before.TryGetValue(Items[k], out var ox))
+                        { slide.TryGetValue(Items[k], out var cur); slide[Items[k]] = cur + (ox - TabRect(k).X); }
+                    anim.Start();
+                }
+                Invalidate();
             }
         }
         int h = Hit(e.Location, out bool c); bool pl = PlusRect().Contains(e.Location);
         if (h != hover || c != hoverClose || pl != hoverPlus) { hover = h; hoverClose = c; hoverPlus = pl; Invalidate(); }
         base.OnMouseMove(e);
     }
-    protected override void OnMouseUp(MouseEventArgs e) { dragFrom = -1; dragging = false; Cursor = Cursors.Default; base.OnMouseUp(e); }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        if (dragging && dragFrom >= 0 && dragFrom < Items.Count)   // let the dropped tab glide into its slot
+        { slide[Items[dragFrom]] = DragLimit(dragFrom, dragX - grabOff) - TabRect(dragFrom).X; anim.Start(); }
+        dragFrom = -1; dragging = false; Invalidate(); base.OnMouseUp(e);
+    }
     protected override void OnMouseLeave(EventArgs e) { hover = -1; hoverClose = hoverPlus = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -170,7 +213,7 @@ class TabStrip : Control
         if (e.Button == MouseButtons.Left)
         {
             if (PlusRect().Contains(e.Location)) NewTabRequested?.Invoke();
-            else if (i >= 0) { if (c) CloseRequested?.Invoke(i); else { SelectedChanged?.Invoke(i); dragFrom = i; dragStartX = e.X; dragging = false; } }
+            else if (i >= 0) { if (c) CloseRequested?.Invoke(i); else { SelectedChanged?.Invoke(i); dragFrom = i; dragStartX = e.X; dragX = e.X; grabOff = e.X - TabRect(i).X; dragging = false; } }
         }
         else if (e.Button == MouseButtons.Middle && i >= 0) CloseRequested?.Invoke(i);
         else if (e.Button == MouseButtons.Right && i >= 0) TabContext?.Invoke(i, e.Location);
