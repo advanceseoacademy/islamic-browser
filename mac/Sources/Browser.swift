@@ -296,7 +296,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         root.addSubview(container); root.addSubview(findBar); root.addSubview(toolbar); root.addSubview(tabBar); root.addSubview(progress)
         tabBar.onSelect = { [weak self] in self?.select($0) }
         tabBar.onClose = { [weak self] in self?.closeTab($0) }
-        tabBar.onNew = { [weak self] in self?.addTab(url: nil) }
+        tabBar.onNew = { [weak self] in self?.addTab(url: nil); self?.focusAddress() }
         tabBar.onContext = { [weak self] i, e in self?.tabMenu(i, e) }
         tabBar.onMove = { [weak self] from, to in self?.moveTab(from, to) }
 

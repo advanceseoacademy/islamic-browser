@@ -14,6 +14,7 @@ class BTab
     public WebView2 View = null!;
     public bool Loading;
     public string? PendingUrl;   // restored tab that has not been loaded yet
+    public bool FocusAddress;    // user-opened new tab: put the cursor in the address bar
 }
 
 class MainForm : Form
@@ -104,7 +105,7 @@ class MainForm : Form
         popup.Chosen += sg => { HideSuggest(); SetAddressText(sg.Kind is 'H' or 'B' ? sg.Url : sg.Text); Navigate(address.Input.Text); Cur?.View.Focus(); };
         Deactivate += (_, _) => HideSuggest();
 
-        strip.NewTabRequested += async () => await AddTab(HomeUrl);
+        strip.NewTabRequested += async () => await NewTab();
         strip.SelectedChanged += Select;
         strip.CloseRequested += CloseTab;
         strip.TabContext += ShowTabMenu;
@@ -196,7 +197,7 @@ class MainForm : Form
             switch (k)
             {
                 case Keys.T when shift: if (closedTabs.Count > 0) _ = AddTab(closedTabs.Pop()); return true;
-                case Keys.T: _ = AddTab(HomeUrl); return true;
+                case Keys.T: _ = NewTab(); return true;
                 case Keys.N: NewWindow(); return true;
                 case Keys.W: CloseTab(strip.Selected); return true;
                 case Keys.L: address.Input.Focus(); return true;
@@ -440,7 +441,7 @@ class MainForm : Form
         bm.DropDown.BackColor = hist.DropDown.BackColor = zoom.DropDown.BackColor = Theme.MenuBg;
         menu.Items.AddRange(new ToolStripItem[]
         {
-            MI("নতুন ট্যাব", async () => await AddTab(HomeUrl), "Ctrl+T"),
+            MI("নতুন ট্যাব", async () => await NewTab(), "Ctrl+T"),
             MI("নতুন উইন্ডো", () => NewWindow(), "Ctrl+N"),
             new ToolStripSeparator(),
             bm, hist,
@@ -783,6 +784,18 @@ class MainForm : Form
         catch (OperationCanceledException) { }
     }
 
+    /// New empty tab the user asked for (Ctrl+T, "+", menu): the cursor goes straight into the address bar.
+    async Task NewTab(int? insertAt = null)
+    {
+        var before = tabs.Count;
+        var t = AddTab(HomeUrl, insertAt: insertAt);
+        if (tabs.Count > before) { var tab = tabs[Math.Clamp(insertAt ?? before, 0, tabs.Count - 1)]; tab.FocusAddress = true; }
+        FocusAddressBar();
+        await t;
+        if (tabs.Any(x => x.FocusAddress)) FocusAddressBar();
+    }
+    void FocusAddressBar() { address.Input.Focus(); address.Input.SelectAll(); }
+
     async Task AddTab(string url, string? title = null, bool lazy = false, int? insertAt = null)
     {
         if (env == null) return;
@@ -834,6 +847,7 @@ class MainForm : Form
         core.NavigationCompleted += (_, e) =>
         {
             tab.Loading = false; if (Cur == tab) UpdateChrome();
+            if (tab.FocusAddress) { tab.FocusAddress = false; if (Cur == tab) FocusAddressBar(); }
             SaveSession();
             var src = core.Source;
             if (e.IsSuccess && src.StartsWith("http") && !src.StartsWith("https://islamic.home")
@@ -967,7 +981,7 @@ class MainForm : Form
         { var it = MI(text, act, keys); it.Enabled = enabled; m.Items.Add(it); return it; }
         bool othersExist = tabs.Where((x, k) => k != i && !x.Item.Pinned).Any();
         bool rightExist = tabs.Where((x, k) => k > i && !x.Item.Pinned).Any();
-        Add("ডানদিকে নতুন ট্যাব", () => _ = AddTab(HomeUrl, insertAt: i + 1));
+        Add("ডানদিকে নতুন ট্যাব", () => _ = NewTab(i + 1));
         Add("ট্যাবটি নতুন উইন্ডোতে সরান", () => { NewWindow(url.StartsWith("https://islamic.home") ? null : url); CloseTab(tabs.IndexOf(t)); }, null, tabs.Count > 1);
         m.Items.Add(new ToolStripSeparator());
         Add("রিলোড", () => { Select(tabs.IndexOf(t)); t.View.Reload(); }, "Ctrl+R");

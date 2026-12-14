@@ -161,7 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func checkUpdate() { Task { await Updater.run(userInitiated: true) } }
-    @objc func newTab() { active?.addTab(url: nil) }
+    @objc func newTab() { active?.addTab(url: nil); active?.focusAddress() }
     @objc func newWin() { newWindow(restore: false) }
     @objc func closeTab() { active?.closeCurrent() }
     @objc func reopenTab() { active?.reopenClosed() }
