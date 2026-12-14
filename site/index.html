@@ -74,12 +74,13 @@ footer{background:#071f17;color:#9fc1b4;text-align:center;padding:26px 0;font-si
 <header class="hero"><div class="wrap">
 <img class="logo" src="/img/logo.png" alt="Islamic Browser logo">
 <h1>হালকা, নিরাপদ ও<br>ইসলামিক ব্রাউজার</h1>
-<p class="sub">নামাজের সময়, আযান অ্যালার্ট, কিবলা এবং হারাম কনটেন্ট ব্লকার — সবকিছু এক ব্রাউজারে। Windows ও Mac এর জন্য সম্পূর্ণ ফ্রি।</p>
+<p class="sub">নামাজের সময়, আযান অ্যালার্ট, কিবলা এবং হারাম কনটেন্ট ব্লকার — সবকিছু এক ব্রাউজারে। Windows, Mac ও Android এর জন্য সম্পূর্ণ ফ্রি।</p>
 <div class="cta">
 <a class="btn" id="dl" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-win-Setup.exe">⬇ Windows এর জন্য ডাউনলোড</a>
 <a class="btn" id="dlm" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-mac.zip" data-os="mac">⬇ Mac এর জন্য ডাউনলোড</a>
+<a class="btn" href="https://github.com/advanceseoacademy/islamic-browser/releases/latest/download/IslamicBrowser-android.apk">⬇ Android এর জন্য ডাউনলোড (APK)</a>
 <a class="btn ghost" href="#features">ফিচার দেখুন</a></div>
-<small id="ver">Windows 10 / 11 (64-bit) · ইনস্টলার ~৭১ MB · macOS 12+ (Apple Silicon ও Intel)</small>
+<small id="ver">Windows 10 / 11 (64-bit) · ইনস্টলার ~৭১ MB · macOS 12+ (Apple Silicon ও Intel) · Android 7+ (APK)</small>
 <div class="shot"><img src="/img/app-dark.png" alt="Islamic Browser এর হোম পেজ"></div>
 </div></header>
 
@@ -168,7 +169,7 @@ document.querySelectorAll('a[href$="Setup.exe"]').forEach(a=>a.addEventListener(
 document.querySelectorAll('a[data-os="mac"]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>openM('mac'),250)));
 // OS detection
 const ua=navigator.userAgent;let osTxt='Windows 10 / 11 (64-bit)',warn='',isMac=false;
-if(/Android/i.test(ua)){warn='আপনি Android ব্যবহার করছেন — Islamic Browser এখন শুধু Windows ও Mac কম্পিউটারের জন্য।'}
+if(/Android/i.test(ua)){warn='আপনি Android ব্যবহার করছেন — উপরের “Android এর জন্য ডাউনলোড” চাপুন। ইনস্টলের সময় “অজানা উৎস (Unknown sources)” অনুমতি দিতে হতে পারে।'}
 else if(/iPhone|iPad|iPod/i.test(ua)){warn='আপনি iOS ব্যবহার করছেন — Islamic Browser এখন শুধু Windows ও Mac কম্পিউটারের জন্য।'}
 else if(/Mac OS X|Macintosh/i.test(ua)){isMac=true}
 else if(/Linux|X11|CrOS/i.test(ua)&&!/Windows/i.test(ua)){warn='আপনি Linux ব্যবহার করছেন — Islamic Browser এখন শুধু Windows ও Mac এর জন্য।'}
