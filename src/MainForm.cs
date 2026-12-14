@@ -77,6 +77,7 @@ class MainForm : Form
         LayoutToolbar();
         back.Enabled = fwd.Enabled = false;
         Blocker.Enabled = Store.Settings.Blocker;
+        Blocker.Load(); _ = Blocker.RefreshAsync();
         starBtn.Click += (_, _) => ToggleBookmark();
 
         back.Click += (_, _) => Cur?.View.GoBack();
@@ -579,7 +580,7 @@ class MainForm : Form
             var r = d.RootElement;
             switch (r.GetProperty("type").GetString())
             {
-                case "getSettings": core.PostWebMessageAsJson(JsonSerializer.Serialize(Store.Settings)); break;
+                case "getSettings": SendSettings(core); break;
                 case "suggest":
                 {
                     var sq = r.GetProperty("q").GetString() ?? ""; var sid = r.TryGetProperty("id", out var idv) ? idv.GetInt32() : 0;
@@ -598,6 +599,18 @@ class MainForm : Form
                 case "getBookmarks": core.PostWebMessageAsJson(JsonSerializer.Serialize(new { bookmarks = Store.Bookmarks })); break;
                 case "deleteBookmark":
                     var bu = r.GetProperty("url").GetString(); Store.Bookmarks.RemoveAll(b => b.Url == bu); Store.SaveBookmarks(); RefreshBookmarks(); break;
+                case "setPin":
+                {
+                    var np = r.GetProperty("pin").GetString() ?? ""; var op = r.TryGetProperty("old", out var o1) ? o1.GetString() : null;
+                    bool ok = Pin.Verify(op) && Pin.Set(np);
+                    core.PostWebMessageAsJson(ok ? "{\"pinResult\":\"set\"}" : "{\"pinResult\":\"bad\"}"); SendSettings(core); break;
+                }
+                case "removePin":
+                {
+                    bool ok = Pin.Verify(r.GetProperty("pin").GetString());
+                    if (ok) Pin.Clear();
+                    core.PostWebMessageAsJson(ok ? "{\"pinResult\":\"removed\"}" : "{\"pinResult\":\"bad\"}"); SendSettings(core); break;
+                }
                 case "getHistory":
                     core.PostWebMessageAsJson(JsonSerializer.Serialize(new { history = Enumerable.Reverse(Store.History).Take(500) })); break;
                 case "deleteHistory":
@@ -676,7 +689,10 @@ class MainForm : Form
                     switch (r.GetProperty("key").GetString())
                     {
                         case "SearchEngine": st.SearchEngine = v.GetString() ?? "google"; break;
-                        case "Blocker": st.Blocker = v.GetBoolean(); Blocker.Enabled = st.Blocker; break;
+                        case "Blocker":
+                            if (!v.GetBoolean() && Pin.Has && !Pin.Verify(r.TryGetProperty("pin", out var pp) ? pp.GetString() : null))
+                            { core.PostWebMessageAsJson("{\"pinResult\":\"bad\"}"); SendSettings(core); return; }
+                            st.Blocker = v.GetBoolean(); Blocker.Enabled = st.Blocker; break;
                         case "Theme": st.Theme = v.GetString() ?? "auto"; ApplyTheme(); break;
                         case "SearchSuggest": st.SearchSuggest = v.GetBoolean(); break;
                         case "RestoreTabs": st.RestoreTabs = v.GetBoolean(); break;
@@ -803,6 +819,14 @@ class MainForm : Form
                 var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(doc ? Blocker.BlockedPage : ""));
                 e.Response = core.Environment.CreateWebResourceResponse(stream, 403, "Blocked", "Content-Type: text/html; charset=utf-8");
             }
+            else if (doc && Blocker.IsBadSearch(u))
+            {
+                var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Blocker.BlockedSearchPage));
+                e.Response = core.Environment.CreateWebResourceResponse(stream, 403, "Blocked", "Content-Type: text/html; charset=utf-8");
+            }
+            else if (doc && Blocker.SafeSearchUrl(u) is { } safe)
+                e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(), 302, "Found", "Location: " + safe + "\r\nCache-Control: no-store");
+            else if (Blocker.NeedsYouTubeRestrict(host)) e.Request.Headers.SetHeader("YouTube-Restrict", "Strict");
             else if (Blocker.IsAd(host))
                 e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(), 204, "No Content", "");
         };
@@ -914,6 +938,12 @@ class MainForm : Form
         Select(tabs.IndexOf(keep));
     }
 
+    void SendSettings(CoreWebView2 core)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(Store.Settings))!.AsObject();
+        node["HasPin"] = Pin.Has; node["ListSize"] = Blocker.ListSize;
+        core.PostWebMessageAsJson(node.ToJsonString());
+    }
     ContextMenuStrip NewPopupMenu() => new() { Font = new Font("Segoe UI", 10f), ShowImageMargin = false, Renderer = new MenuRenderer(), BackColor = Theme.MenuBg, MinimumSize = new Size(S(240), 0), Padding = new Padding(0, 6, 0, 6) };
     void RefreshBookmarks() { bmBar.Visible = Store.Settings.BookmarksBar; bmBar.Invalidate(); UpdateChrome(); }
     void ShowBookmarkMenu(Bookmark b, Point loc)

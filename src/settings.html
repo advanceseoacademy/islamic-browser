@@ -14,9 +14,11 @@ select{padding:8px 12px;border-radius:8px;border:1px solid #c9ddd3;background:#f
 .sw span{position:absolute;inset:0;background:#c3d2ca;border-radius:26px;cursor:pointer;transition:.2s}
 .sw span:before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s}
 .sw input:checked+span{background:#14705a}.sw input:checked+span:before{transform:translateX(20px)}
+button.g{background:#14705a}
 button{padding:9px 18px;border:0;border-radius:8px;background:#b3261e;color:#fff;font-size:14px;cursor:pointer}
+#pm{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}#pm .bx{background:#fff;color:#13322a;border-radius:16px;padding:24px;width:340px;box-shadow:0 10px 40px #0006}#pm h3{margin:0 0 6px}#pm p{margin:0 0 12px;color:#6b8279;font-size:13px}#pm input{width:100%;padding:10px 12px;border:1px solid #c9ddd3;border-radius:8px;font-size:16px;margin-bottom:8px;letter-spacing:3px}#pm .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}#pm .no{background:#8a9a92}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0b3d2e;color:#fff;padding:10px 22px;border-radius:24px;opacity:0;transition:.3s}
-@media(prefers-color-scheme:dark){body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.row{border-color:#244036}select{background:#1d3a2f;color:#d7e8e0;border-color:#2c5444}h2{color:#4fc3a1}.row small{color:#8fb0a2}}
+@media(prefers-color-scheme:dark){#pm .bx{background:#16261f;color:#d7e8e0}#pm input{background:#0e1a16;color:#d7e8e0;border-color:#2c5444}body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.row{border-color:#244036}select{background:#1d3a2f;color:#d7e8e0;border-color:#2c5444}h2{color:#4fc3a1}.row small{color:#8fb0a2}}
 </style></head><body>
 <header><img src="logo.png" alt=""><h1>সেটিংস</h1></header>
 <main>
@@ -31,7 +33,9 @@ button{padding:9px 18px;border:0;border-radius:8px;background:#b3261e;color:#fff
 
 <h2>নিরাপত্তা</h2>
 <div class="card"><div class="row"><div><b>হারাম কনটেন্ট ব্লকার</b><small>অ্যাডাল্ট ও জুয়ার সাইট এবং বিজ্ঞাপন ব্লক করে</small></div>
-<label class="sw"><input type="checkbox" id="Blocker"><span></span></label></div></div>
+<label class="sw"><input type="checkbox" id="Blocker"><span></span></label></div>
+<div class="row"><div><b>সুরক্ষা লিস্ট</b><small id="lsz">অ্যাডাল্ট ও জুয়ার সাইট লিস্ট, জোর করে Safe Search (Google/Bing/DuckDuckGo/YouTube), অশ্লীল সার্চ ব্লক এবং প্রক্সি/VPN সাইট ব্লক — ব্লকার চালু থাকলে সব সক্রিয়</small></div><span style="color:#14705a;font-weight:600">✔ সক্রিয়</span></div>
+<div class="row"><div><b>PIN দিয়ে ব্লকার সুরক্ষিত করুন</b><small id="pinsub">PIN ছাড়া কেউ ব্লকার বন্ধ করতে পারবে না</small></div><span><button class="g" id="pinset">PIN সেট করুন</button> <button id="pinrm" style="display:none">PIN সরান</button></span></div></div>
 
 <h2>নামাজ</h2>
 <div class="card">
@@ -54,16 +58,34 @@ button{padding:9px 18px;border:0;border-radius:8px;background:#b3261e;color:#fff
 
 <h2>প্রাইভেসি</h2>
 <div class="card"><div class="row"><div><b>ব্রাউজিং ডেটা মুছুন</b><small>হিস্ট্রি, কুকি ও ক্যাশ মুছে ফেলে</small></div><button id="clear">মুছুন</button></div></div>
-</main><div id="toast"></div>
+</main><div id="pm"><div class="bx"><h3 id="pt"></h3><p id="pp"></p><input id="p1" type="password" autocomplete="off"><input id="p2" type="password" autocomplete="off" style="display:none" placeholder="নতুন PIN আবার লিখুন"><div class="bt"><button class="no" id="pc">বাতিল</button><button class="g" id="po">ঠিক আছে</button></div></div></div><div id="toast"></div>
 <script>
 const post=m=>window.chrome?.webview?.postMessage(m);
-const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,1800)};
+const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,2200)};
+let hasPin=false;
+// small PIN dialog: ask(title, text, {confirm}) -> Promise<{pin,pin2}|null>
+function ask(title,text,confirm){return new Promise(res=>{pt.textContent=title;pp.textContent=text;p1.value='';p2.value='';p2.style.display=confirm?'block':'none';
+ pm.style.display='flex';p1.focus();const done=v=>{pm.style.display='none';po.onclick=pc.onclick=null;res(v)};
+ po.onclick=()=>done({pin:p1.value,pin2:p2.value});pc.onclick=()=>done(null);
+ p1.onkeydown=p2.onkeydown=e=>{if(e.key==='Enter')po.onclick();if(e.key==='Escape')pc.onclick()}})}
+function paintPin(){pinset.textContent=hasPin?'PIN বদলান':'PIN সেট করুন';pinrm.style.display=hasPin?'inline-block':'none';
+ pinsub.textContent=hasPin?'PIN সেট করা আছে — ব্লকার বন্ধ করতে PIN লাগবে':'PIN ছাড়া কেউ ব্লকার বন্ধ করতে পারবে না (প্রস্তাবিত: একটি PIN দিন)'}
 window.chrome?.webview?.addEventListener('message',e=>{const d=e.data;
  if(d.done==='clear'){toast('ব্রাউজিং ডেটা মুছে ফেলা হয়েছে');return}
+ if(d.pinResult){toast(d.pinResult==='bad'?'PIN ভুল হয়েছে':d.pinResult==='set'?'PIN সংরক্ষিত হয়েছে':'PIN সরানো হয়েছে');return}
+ hasPin=!!d.HasPin;paintPin();
  for(const k of ['SearchEngine','Method','Theme']) document.getElementById(k).value=d[k];
- for(const k of ['Blocker','Azan','Chip','SavePasswords','AutoFill','RestoreTabs','SearchSuggest']) document.getElementById(k).checked=d[k];});
+ for(const k of ['Blocker','Azan','Chip','SavePasswords','AutoFill','RestoreTabs','SearchSuggest']) document.getElementById(k).checked=d[k];
+ if(d.ListSize)lsz.textContent='✔ '+d.ListSize.toLocaleString('bn-BD')+' টি অ্যাডাল্ট/জুয়ার সাইট লিস্টে • Safe Search জোর করে চালু • অশ্লীল সার্চ ও প্রক্সি/VPN সাইট ব্লক'});
 for(const k of ['SearchEngine','Method','Theme','Blocker','Azan','Chip','SavePasswords','AutoFill','RestoreTabs','SearchSuggest']){const el=document.getElementById(k);
- el.addEventListener('change',()=>{post({type:'set',key:k,value:el.type==='checkbox'?el.checked:k==='Method'?+el.value:el.value});toast('সংরক্ষিত হয়েছে')});}
+ el.addEventListener('change',async()=>{
+  if(k==='Blocker'&&!el.checked&&hasPin){const r=await ask('PIN দিন','ব্লকার বন্ধ করতে আপনার PIN লিখুন');if(!r){el.checked=true;return}post({type:'set',key:k,value:false,pin:r.pin});return}
+  post({type:'set',key:k,value:el.type==='checkbox'?el.checked:k==='Method'?+el.value:el.value});toast('সংরক্ষিত হয়েছে')});}
+pinset.onclick=async()=>{let old=null;if(hasPin){const o=await ask('বর্তমান PIN','আগে বর্তমান PIN লিখুন');if(!o)return;old=o.pin}
+ const r=await ask(hasPin?'নতুন PIN':'PIN সেট করুন','কমপক্ষে ৪ অক্ষর। এই PIN ছাড়া ব্লকার বন্ধ করা যাবে না।',true);if(!r)return;
+ if(r.pin.length<4){toast('PIN কমপক্ষে ৪ অক্ষরের হতে হবে');return}if(r.pin!==r.pin2){toast('দুইবার একই PIN লিখুন');return}
+ post({type:'setPin',pin:r.pin,old})};
+pinrm.onclick=async()=>{const r=await ask('PIN সরান','নিশ্চিত করতে বর্তমান PIN লিখুন');if(r)post({type:'removePin',pin:r.pin})};
 document.getElementById('clear').onclick=()=>{if(confirm('সব ব্রাউজিং ডেটা মুছে ফেলবেন?'))post({type:'clearData'})};
 post({type:'getSettings'});
 </script></body></html>
