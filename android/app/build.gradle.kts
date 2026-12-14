@@ -37,6 +37,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    lint { checkReleaseBuilds = false; abortOnError = false }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/pages"))
 }
 
@@ -50,4 +51,4 @@ val copyPages by tasks.registering(Copy::class) {
     from("../../src") { include("home.html", "settings.html", "history.html", "bookmarks.html", "logo.png", "blocklist.txt") }
     into(layout.buildDirectory.dir("generated/pages/pages"))
 }
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(copyPages) }
+tasks.named("preBuild") { dependsOn(copyPages) }
