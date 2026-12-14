@@ -1054,10 +1054,19 @@ class MainForm : Form
     }
 
     // ---------- updates ----------
+    System.Windows.Forms.Timer? updTimer;
+    bool updateFound;
     async Task CheckUpdate()
     {
+        if (updTimer == null)    // keep checking while the browser stays open (every 3 hours)
+        {
+            updTimer = new System.Windows.Forms.Timer { Interval = 3 * 60 * 60 * 1000 };
+            updTimer.Tick += (_, _) => { if (!updateFound) _ = CheckUpdate(); };
+            updTimer.Start();
+        }
         var v = await Updater.CheckAsync();
         if (v == null) return;
+        updateFound = true;
         updateChip.Text = $"⬆ আপডেট {v} — রিস্টার্ট";
         updateChip.Visible = true;
         updateChip.Click += (_, _) => Updater.ApplyAndRestart();
