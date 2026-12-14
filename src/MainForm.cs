@@ -38,9 +38,11 @@ class MainForm : Form
     readonly Label saveLabel = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10f) };
     readonly TextButton saveYes = new("সংরক্ষণ করুন", true), saveNo = new("এখন নয়"), saveNever = new("কখনো নয়");
     (string origin, string user, string pass)? pendingSave;
-    readonly Panel findBar = new() { Dock = DockStyle.Top, Visible = false };
+    readonly Panel findBar = new() { Visible = false };   // floating card over the page, top-right
     readonly TextBox findBox = new() { BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 10.5f) };
-    readonly Label findCount = new() { AutoSize = true };
+    readonly Label findCount = new() { AutoSize = true, Font = new Font("Segoe UI", 9f) };
+    readonly IconButton findCase = new("Aa") { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
+    bool caseOn;
     readonly IconButton findPrev = new("\uE70E"), findNext = new("\uE70D"), findClose = new("\uE711");
     readonly Chip prayerChip = new() { Visible = false, Cursor = Cursors.Hand };
     readonly Chip updateChip = new() { Visible = false, Fill = Theme.Gold, Fore = Theme.Green, Cursor = Cursors.Hand };
@@ -67,7 +69,7 @@ class MainForm : Form
 
         strip.Height = S(40);
         toolbar.Height = S(48);
-        Controls.Add(content); Controls.Add(findBar); Controls.Add(saveBar); Controls.Add(progress); Controls.Add(toolbar); Controls.Add(strip);
+        Controls.Add(content); content.Controls.Add(findBar); Controls.Add(saveBar); Controls.Add(progress); Controls.Add(toolbar); Controls.Add(strip);
         foreach (Control c in new Control[] { back, fwd, reload, home, address, starBtn, prayerChip, updateChip, menuBtn }) toolbar.Controls.Add(c);
         toolbar.Resize += (_, _) => LayoutToolbar();
         LayoutToolbar();
@@ -121,16 +123,15 @@ class MainForm : Form
         saveNo.Click += (_, _) => HideSaveBar();
         saveNever.Click += (_, _) => { if (pendingSave is { } p) Vault.SetNever(p.origin); HideSaveBar(); };
 
-        findBar.Height = S(40);
-        foreach (Control c in new Control[] { findBox, findCount, findPrev, findNext, findClose }) findBar.Controls.Add(c);
-        findBar.Resize += (_, _) =>
-        {
-            findBox.SetBounds(S(14), (findBar.Height - findBox.Height) / 2, S(300), findBox.Height);
-            int x = findBox.Right + S(8), sz = S(32);
-            foreach (var b in new[] { findPrev, findNext, findClose }) { b.SetBounds(x, S(4), sz, sz); x += sz + S(2); }
-            findCount.Location = new Point(x + S(6), (findBar.Height - findCount.Height) / 2);
-        };
-        findBar.Paint += (_, e) => e.Graphics.DrawLine(new Pen(Theme.Hover), 0, findBar.Height - 1, findBar.Width, findBar.Height - 1);
+        findBar.Size = new Size(S(388), S(48));
+        foreach (Control c in new Control[] { findBox, findCount, findCase, findPrev, findNext, findClose }) findBar.Controls.Add(c);
+        findBar.Resize += (_, _) => LayoutFind();
+        findCount.TextChanged += (_, _) => LayoutFind();
+        content.Resize += (_, _) => PlaceFind();
+        findBar.Paint += PaintFind;
+        findBox.Enter += (_, _) => { RecolorFind(); findBar.Invalidate(); };
+        findBox.Leave += (_, _) => { RecolorFind(); findBar.Invalidate(); };
+        findCase.Click += (_, _) => { caseOn = !caseOn; RecolorFind(); DoFind(false, true); findBox.Focus(); };
         findPrev.Click += (_, _) => DoFind(true);
         findNext.Click += (_, _) => DoFind(false);
         findClose.Click += (_, _) => CloseFind();
@@ -207,35 +208,80 @@ class MainForm : Form
         return false;
     }
 
-    void ShowFind() { findBar.Visible = true; findBox.Focus(); findBox.SelectAll(); }
+    Rectangle PillRect() => new(S(8), S(9), S(228), S(30));
+    void LayoutFind()
+    {
+        var pill = PillRect();
+        int cw = findCount.PreferredSize.Width;
+        findCount.Location = new Point(pill.Right - S(12) - cw, pill.Y + (pill.Height - findCount.Height) / 2);
+        findBox.SetBounds(pill.X + S(12), pill.Y + (pill.Height - findBox.Height) / 2, Math.Max(S(40), findCount.Left - pill.X - S(18)), findBox.Height);
+        int x = pill.Right + S(6), sz = S(32);
+        findCase.SetBounds(x, S(8), sz, sz); x += sz + S(8);
+        foreach (var b in new[] { findPrev, findNext, findClose }) { b.SetBounds(x, S(8), sz, sz); x += sz; }
+    }
+    void PlaceFind()
+    {
+        findBar.Location = new Point(Math.Max(0, content.Width - findBar.Width - S(18)), S(10));
+    }
+    void RecolorFind()
+    {
+        var fill = findBox.Focused ? Theme.FieldFocus : Theme.Field;
+        findBox.BackColor = fill; findCount.BackColor = fill;
+        if (findCount.ForeColor != Color.IndianRed) findCount.ForeColor = Theme.Muted;
+        findBar.BackColor = Theme.Surface;
+        findCase.BackColor = caseOn ? Theme.Hover : Theme.Surface;
+        findCase.ForeColor = caseOn ? Theme.Accent : Theme.Muted;
+        findCase.FlatAppearance.MouseOverBackColor = Theme.Hover;
+    }
+    void PaintFind(object? sender, PaintEventArgs e)
+    {
+        var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using (var card = Theme.Round(new Rectangle(0, 0, findBar.Width - 1, findBar.Height - 1), S(14)))
+        using (var pen = new Pen(Theme.Press)) g.DrawPath(pen, card);
+        var pill = PillRect();
+        using (var pp = Theme.Round(pill, S(15)))
+        {
+            using var fb = new SolidBrush(findBox.Focused ? Theme.FieldFocus : Theme.Field); g.FillPath(fb, pp);
+            using var bp = new Pen(findBox.Focused ? Theme.Accent : Color.Transparent, S(1) + 0.5f); if (findBox.Focused) g.DrawPath(bp, pp);
+        }
+        using var sep = new Pen(Theme.Press); int sx = findCase.Right + S(4);
+        g.DrawLine(sep, sx, S(14), sx, findBar.Height - S(14));
+    }
+    void ShowFind()
+    {
+        findBar.Visible = true; RecolorFind(); LayoutFind(); PlaceFind(); findBar.BringToFront();
+        findBar.Region?.Dispose(); findBar.Region = new Region(Theme.Round(new Rectangle(0, 0, findBar.Width, findBar.Height), S(14)));
+        findBox.Focus(); findBox.SelectAll();
+    }
     void CloseFind()
     {
-        findBar.Visible = false; findCount.Text = "";
+        findBar.Visible = false; findCount.Text = ""; findCount.ForeColor = Theme.Muted;
         var core = Cur?.View.CoreWebView2;
         try { core?.Find.Stop(); } catch { _ = core?.ExecuteScriptAsync("window.getSelection().removeAllRanges()"); }
         Cur?.View.Focus();
     }
-    string lastTerm = ""; CoreWebView2? hookedFind;
+    string lastTerm = ""; bool lastCase; CoreWebView2? hookedFind;
     // Uses the browser's built-in find (searches every frame, e.g. editor iframes, and highlights all matches).
     async void DoFind(bool backwards, bool fresh = false)
     {
         var core = Cur?.View.CoreWebView2; var t = findBox.Text;
         if (core == null) return;
         if (t.Length == 0) { try { core.Find.Stop(); } catch { } findCount.Text = ""; lastTerm = ""; return; }
+        if (caseOn != lastCase) { lastCase = caseOn; fresh = true; }
         try
         {
             var f = core.Find;
             if (hookedFind != core)
             {
                 hookedFind = core;
-                void upd() { if (Cur?.View.CoreWebView2 == core) findCount.Text = f.MatchCount == 0 ? "০/০" : $"{f.ActiveMatchIndex}/{f.MatchCount}"; }
+                void upd() { if (Cur?.View.CoreWebView2 == core) findCount.ForeColor = f.MatchCount == 0 ? Color.IndianRed : Theme.Muted; findCount.Text = f.MatchCount == 0 ? "0/0" : $"{f.ActiveMatchIndex}/{f.MatchCount}"; }
                 f.MatchCountChanged += (_, _) => upd(); f.ActiveMatchIndexChanged += (_, _) => upd();
             }
             if (fresh || t != lastTerm)
             {
                 lastTerm = t;
                 var o = env.CreateFindOptions();
-                o.FindTerm = t; o.ShouldHighlightAllMatches = true; o.SuppressDefaultFindDialog = true;
+                o.FindTerm = t; o.IsCaseSensitive = caseOn; o.ShouldHighlightAllMatches = true; o.SuppressDefaultFindDialog = true;
                 await f.StartAsync(o);
             }
             else if (backwards) f.FindPrevious(); else f.FindNext();
@@ -260,7 +306,7 @@ class MainForm : Form
         foreach (var b in new[] { back, fwd, reload, home, menuBtn, starBtn, findPrev, findNext, findClose }) b.Recolor();
         popup.BackColor = Theme.MenuBg;
         address.Input.ForeColor = Theme.Text; address.Input.BackColor = Theme.Field; address.Invalidate();
-        findCount.ForeColor = Theme.Text; findCount.BackColor = Theme.Surface;
+        RecolorFind();
         findBox.BackColor = Theme.Field; findBox.ForeColor = Theme.Text;
         if (prayers != null) Tick();
         menu.Items.Clear(); BuildMenu();
