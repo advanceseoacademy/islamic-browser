@@ -1058,9 +1058,9 @@ class MainForm : Form
     bool updateFound;
     async Task CheckUpdate()
     {
-        if (updTimer == null)    // keep checking while the browser stays open (every 10 minutes)
+        if (updTimer == null)    // keep checking while the browser stays open (every hour)
         {
-            updTimer = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
+            updTimer = new System.Windows.Forms.Timer { Interval = 60 * 60 * 1000 };
             updTimer.Tick += (_, _) => { if (!updateFound) _ = CheckUpdate(); };
             updTimer.Start();
         }
