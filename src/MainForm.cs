@@ -20,6 +20,7 @@ class BTab
 class MainForm : Form
 {
     const string HomeUrl = "https://islamic.home/home.html";
+    const string StoreUrl = "https://islamic.home/store.html";
     const string BookmarksUrl = "https://islamic.home/bookmarks.html";
     readonly BookmarkBar bmBar = new() { Dock = DockStyle.Top, Height = 34 * 96 / 96 };
     const string HistoryUrl = "https://islamic.home/history.html";
@@ -455,6 +456,7 @@ class MainForm : Form
             MI(Theme.Dark ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন", () => BeginInvoke(() =>
             { Store.Settings.Theme = Theme.Dark ? "light" : "dark"; Store.SaveSettings(); ApplyTheme(); })),
             MI("পাসওয়ার্ড ম্যানেজার", async () => await AddTab(PasswordsUrl)),
+            MI("এক্সটেনশন স্টোর", async () => await AddTab(StoreUrl)),
             MI("এক্সটেনশন", async () => await AddTab(ExtensionsUrl)),
             MI("সেটিংস", async () => await AddTab(SettingsUrl), "Ctrl+,"),
             MI("Islamic Browser সম্পর্কে", () => MessageBox.Show(this,
@@ -562,6 +564,9 @@ class MainForm : Form
         clipTimer.Start();
     }
 
+    static async Task SendStore(CoreWebView2 core, bool done = false, string? error = null)
+        => core.PostWebMessageAsJson(JsonSerializer.Serialize(new { store = await ExtStore.ListAsync(core.Profile), hasPin = Pin.Has, storeDone = done, error }));
+
     static async Task SendExtensions(CoreWebView2 core, string? error = null)
     {
         var list = await core.Profile.GetBrowserExtensionsAsync();
@@ -618,6 +623,19 @@ class MainForm : Form
                     var du = r.GetProperty("url").GetString(); Store.History.RemoveAll(h => h.Url == du); Store.SaveHistory(); break;
                 case "clearHistory": Store.History.Clear(); Store.SaveHistory(); break;
                 case "getExtensions": await SendExtensions(core); break;
+                case "getStore": await SendStore(core); break;
+                case "installStoreExt":
+                {
+                    if (!Pin.Verify(r.TryGetProperty("pin", out var sp) ? sp.GetString() : null)) { core.PostWebMessageAsJson("{\"pinResult\":\"bad\"}"); break; }
+                    var err = await ExtStore.InstallAsync(core.Profile, r.GetProperty("id").GetString() ?? "");
+                    await SendStore(core, true, err); break;
+                }
+                case "removeStoreExt":
+                {
+                    if (!Pin.Verify(r.TryGetProperty("pin", out var sp2) ? sp2.GetString() : null)) { core.PostWebMessageAsJson("{\"pinResult\":\"bad\"}"); break; }
+                    await ExtStore.RemoveAsync(core.Profile, r.GetProperty("id").GetString() ?? "");
+                    await SendStore(core); break;
+                }
                 case "addExtension":
                 {
                     using var dlg = new FolderBrowserDialog { Description = "যে ফোল্ডারে manifest.json আছে সেটি বাছাই করুন", UseDescriptionForTitle = true };

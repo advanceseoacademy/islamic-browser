@@ -24,6 +24,7 @@
     <None Update="history.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="bookmarks.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="blocklist.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="store.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="settings.html" CopyToOutputDirectory="PreserveNewest" />
     <None Update="logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>এক্সটেনশন স্টোর</title><link rel="icon" href="logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Nirmala UI,sans-serif;background:#f3f7f4;color:#13322a}
+header{background:linear-gradient(135deg,#0b3d2e,#14705a);color:#fff;padding:20px 28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header img{width:44px;height:44px;border-radius:10px}header h1{margin:0;font-size:22px;flex:1}
+header input{padding:10px 16px;border-radius:22px;border:0;font-size:15px;width:260px}
+header a{color:#fff;text-decoration:none;background:#ffffff22;padding:9px 16px;border-radius:20px;font-size:14px}
+main{max-width:1000px;margin:18px auto;padding:0 16px}
+.note{background:#e6f4ee;border-radius:12px;padding:12px 16px;font-size:13.5px;color:#0b6b52;margin-bottom:6px}
+h3{margin:22px 6px 10px;color:#0b6b52;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.card{background:#fff;border-radius:14px;box-shadow:0 2px 8px #0001;padding:16px;display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:center;gap:12px}.ic{font-size:30px;width:48px;height:48px;border-radius:12px;background:#e6f4ee;display:flex;align-items:center;justify-content:center;flex:none}
+.top b{font-size:16px}.card p{margin:0;color:#4d6a5f;font-size:13.5px;line-height:1.5;flex:1}
+.card button{border:0;border-radius:20px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer;background:#14705a;color:#fff}
+.card button.on{background:#e6f4ee;color:#0b6b52}.card button:disabled{opacity:.6;cursor:default}
+.card button.rm{background:none;color:#b3261e;font-weight:600;padding:4px 8px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0b3d2e;color:#fff;padding:10px 22px;border-radius:24px;opacity:0;transition:.3s;max-width:90%;text-align:center}
+#pm{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}#pm .bx{background:#fff;border-radius:16px;padding:24px;width:340px}
+#pm input{width:100%;padding:10px 12px;border:1px solid #c9ddd3;border-radius:8px;font-size:16px;letter-spacing:3px;margin:8px 0}#pm .bt{display:flex;gap:8px;justify-content:flex-end}
+@media(prefers-color-scheme:dark){body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.ic{background:#1d3a2f}.card p{color:#8fb0a2}h3{color:#4fc3a1}.note{background:#16261f;color:#4fc3a1}.card button.on{background:#1d3a2f;color:#4fc3a1}#pm .bx{background:#16261f;color:#d7e8e0}#pm input{background:#0e1a16;color:#d7e8e0;border-color:#2c5444}}
+</style></head><body>
+<header><img src="logo.png" alt=""><h1>🛍️ এক্সটেনশন স্টোর</h1><input id="q" placeholder="খুঁজুন..."><a href="extensions.html">আমার এক্সটেনশন</a></header>
+<main>
+<div class="note">এখানের এক্সটেনশনগুলো আমরা বেছে রেখেছি — Chrome Web Store থেকে নিরাপদে নামিয়ে এক ক্লিকে চালু হয়। VPN/প্রক্সি ধরনের এক্সটেনশন স্টোরে নেই, যাতে ব্লকার ফাঁকি দেওয়া না যায়। এক্সটেনশনের টুলবার আইকন এখনো নেই; ব্যাকগ্রাউন্ডে কাজ করে এমন এক্সটেনশন (বিজ্ঞাপন ব্লকার, ডার্ক মোড, অনুবাদ ইত্যাদি) সবচেয়ে ভালো চলে।</div>
+<div id="m">লোড হচ্ছে...</div>
+</main><div id="toast"></div>
+<div id="pm"><div class="bx"><b>PIN দিন</b><br><small>এক্সটেনশন যোগ/মোছার জন্য আপনার PIN লিখুন</small><input id="pin" type="password" autocomplete="off"><div class="bt"><button id="pc" style="background:#8a9a92;color:#fff;border:0;border-radius:8px;padding:8px 16px">বাতিল</button><button id="po" style="background:#14705a;color:#fff;border:0;border-radius:8px;padding:8px 16px">ঠিক আছে</button></div></div></div>
+<script>
+const wv=window.chrome&&window.chrome.webview;let items=[],hasPin=false,busy=null;
+const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,3500)};
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){const f=q.value.toLowerCase();const list=items.filter(x=>(x.name+x.desc+x.cat).toLowerCase().includes(f));
+ if(!list.length){m.innerHTML='<p style="text-align:center;color:#6b8279;padding:40px">কিছু পাওয়া যায়নি</p>';return}
+ const cats=[...new Set(list.map(x=>x.cat))];
+ m.innerHTML=cats.map(c=>`<h3>${esc(c)}</h3><div class="grid">`+list.filter(x=>x.cat===c).map(x=>`<div class="card"><div class="top"><span class="ic">${x.icon}</span><b>${esc(x.name)}</b></div><p>${esc(x.desc)}</p>
+  <div class="row">${x.installed?`<button class="on" disabled>✓ যোগ করা আছে</button><button class="rm" data-rm="${x.id}">মুছুন</button>`:`<button data-add="${x.id}" ${busy?'disabled':''}>${busy===x.id?'নামানো হচ্ছে...':'＋ যোগ করুন'}</button>`}</div></div>`).join('')+'</div>').join('')}
+function askPin(){return new Promise(res=>{if(!hasPin)return res('');pin.value='';pm.style.display='flex';pin.focus();const d=v=>{pm.style.display='none';res(v)};po.onclick=()=>d(pin.value);pc.onclick=()=>d(null);pin.onkeydown=e=>{if(e.key==='Enter')po.onclick();if(e.key==='Escape')pc.onclick()}})}
+m.addEventListener('click',async e=>{const a=e.target.closest('[data-add]'),r=e.target.closest('[data-rm]');
+ if(a&&!busy){const p=await askPin();if(p===null)return;busy=a.dataset.add;render();wv.postMessage({type:'installStoreExt',id:busy,pin:p})}
+ if(r){if(!confirm('এই এক্সটেনশন মুছে ফেলবেন?'))return;const p=await askPin();if(p===null)return;wv.postMessage({type:'removeStoreExt',id:r.dataset.rm,pin:p})}});
+q.oninput=render;
+wv&&wv.addEventListener('message',e=>{const d=e.data;
+ if(d.pinResult==='bad'){busy=null;render();toast('PIN ভুল হয়েছে');return}
+ if(d.store){items=d.store;hasPin=!!d.hasPin;busy=null;render();if(d.storeDone)toast(d.error?d.error:'✓ এক্সটেনশন যোগ হয়েছে — ওয়েব পেজ রিলোড করলে কাজ করবে')}});
+wv&&wv.postMessage({type:'getStore'});
+</script></body></html>
