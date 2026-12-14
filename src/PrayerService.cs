@@ -20,11 +20,13 @@ static class PrayerService
             : e.ValueKind == JsonValueKind.String && double.TryParse(e.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v);
     }
 
-    public static async Task<PrayerTimes> LoadAsync(int method = 1)
+    public static async Task<PrayerTimes> LoadAsync(int method = 1, string? cityName = null, double cityLat = 0, double cityLon = 0)
     {
         double lat = 23.8103, lon = 90.4125; string city = "Dhaka";
         // several free IP-geolocation services; ipapi.co is last because it often answers non-browser clients with a Cloudflare challenge
-        foreach (var u in new[] { "https://ipwho.is/", "https://get.geojs.io/v1/ip/geo.json", "https://ipapi.co/json/" })
+        bool manual = !string.IsNullOrEmpty(cityName) && (cityLat != 0 || cityLon != 0);
+        if (manual) { lat = cityLat; lon = cityLon; city = cityName!; }
+        else foreach (var u in new[] { "https://ipwho.is/", "https://get.geojs.io/v1/ip/geo.json", "https://ipapi.co/json/" })
         {
             try
             {

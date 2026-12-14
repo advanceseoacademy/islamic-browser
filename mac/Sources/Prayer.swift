@@ -8,10 +8,12 @@ enum PrayerService {
     static let names = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]
     static let bn = ["Fajr": "ফজর", "Dhuhr": "যোহর", "Asr": "আসর", "Maghrib": "মাগরিব", "Isha": "এশা"]
 
-    static func load(method: Int) async -> PrayerTimes? {
+    static func load(method: Int, cityName: String = "", cityLat: Double = 0, cityLon: Double = 0) async -> PrayerTimes? {
         var lat = 23.8103, lon = 90.4125, city = "Dhaka"
         // several free IP-geolocation services; ipapi.co is last because it often answers non-browser clients with a Cloudflare challenge
-        for u in ["https://ipwho.is/", "https://get.geojs.io/v1/ip/geo.json", "https://ipapi.co/json/"] {
+        let manual = !cityName.isEmpty && (cityLat != 0 || cityLon != 0)
+        if manual { lat = cityLat; lon = cityLon; city = cityName }
+        for u in (manual ? [] : ["https://ipwho.is/", "https://get.geojs.io/v1/ip/geo.json", "https://ipapi.co/json/"]) {
             guard let url = URL(string: u), let (d, _) = try? await URLSession.shared.data(from: url),
                   let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (j["success"] as? Bool) != false else { continue }
             func num(_ k: String) -> Double? { (j[k] as? Double) ?? (j[k] as? String).flatMap(Double.init) }
@@ -55,7 +57,7 @@ final class PrayerManager {
     }
 
     func refresh() async {
-        let t = await PrayerService.load(method: Store.settings.Method)
+        let t = await PrayerService.load(method: Store.settings.Method, cityName: Store.settings.CityName, cityLat: Store.settings.CityLat, cityLon: Store.settings.CityLon)
         await MainActor.run { self.times = t; self.onChange?() }
     }
 

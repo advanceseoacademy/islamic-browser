@@ -20,6 +20,9 @@ class AppSettings
     public bool RestoreTabs { get; set; } = true;
     public bool SearchSuggest { get; set; } = true;
     public bool BookmarksBar { get; set; } = true;
+    public string CityName { get; set; } = "";     // manual location override (empty = detect from IP)
+    public double CityLat { get; set; }
+    public double CityLon { get; set; }
 }
 
 /// Small JSON-file persistence for settings, bookmarks and history.

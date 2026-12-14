@@ -7,11 +7,13 @@ struct AppSettings {
     var Blocker = true, Azan = true, Chip = true
     var SavePasswords = true, AutoFill = true, RestoreTabs = true, SearchSuggest = true
     var Method = 1
+    var CityName = "", CityLat = 0.0, CityLon = 0.0   // manual location (empty = detect from IP)
 
     var dict: [String: Any] {
         ["SearchEngine": SearchEngine, "Theme": Theme, "Blocker": Blocker, "Azan": Azan, "Chip": Chip,
          "SavePasswords": SavePasswords, "AutoFill": AutoFill, "RestoreTabs": RestoreTabs,
-         "SearchSuggest": SearchSuggest, "Method": Method]
+         "SearchSuggest": SearchSuggest, "Method": Method,
+         "CityName": CityName, "CityLat": CityLat, "CityLon": CityLon]
     }
 
     mutating func set(_ key: String, _ v: Any) {
@@ -26,6 +28,9 @@ struct AppSettings {
         case "RestoreTabs": if let b = v as? Bool { RestoreTabs = b }
         case "SearchSuggest": if let b = v as? Bool { SearchSuggest = b }
         case "Method": if let n = v as? Int { Method = n } else if let d = v as? Double { Method = Int(d) }
+        case "City":
+            if let o = v as? [String: Any], let n = o["name"] as? String, let la = o["lat"] as? Double, let lo = o["lon"] as? Double { CityName = n; CityLat = la; CityLon = lo }
+            else { CityName = ""; CityLat = 0; CityLon = 0 }
         default: break
         }
     }

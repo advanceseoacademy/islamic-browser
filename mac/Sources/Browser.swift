@@ -699,7 +699,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             Store.settings.set(k, v); Store.saveSettings()
             if k == "Theme" { (NSApp.delegate as? AppDelegate)?.applyTheme() }
             if k == "Chip" { layoutAll() }
-            if k == "Method" { Task { await PrayerManager.shared.refresh() } }
+            if k == "Method" || k == "City" { Task { await PrayerManager.shared.refresh() } }
         case "search":
             if let q = d["q"] as? String, let u = URL(string: Store.searchURL(q)) { wv.load(URLRequest(url: u)) }
         case "go":

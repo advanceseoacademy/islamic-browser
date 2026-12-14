@@ -20,6 +20,10 @@ form{position:relative}
 form button{padding:0 20px;border:0;border-radius:24px;background:#d4af37;font-weight:700;cursor:pointer}
 main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .card{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 8px #0001}
+#chg{border:0;background:#e6f4ee;color:#0b6b52;border-radius:12px;padding:2px 9px;font-size:12px;cursor:pointer;margin-left:6px}
+#cbox{margin:0 0 10px}#cbox input{width:100%;padding:8px 12px;border:1px solid #c9ddd3;border-radius:10px;font-size:14px;background:#fff;color:#13322a}
+#cres div{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}#cres div:hover{background:#e6f4ee}#cres small{color:#6b8279}
+#cauto{margin-top:6px;border:0;background:none;color:#0b6b52;cursor:pointer;font-size:13px}
 .card h2{margin:0 0 10px;font-size:17px;color:#0b6b52}
 .ar{font-size:28px;direction:rtl;text-align:right;line-height:1.9;font-family:"Traditional Arabic","Amiri",serif}
 .pt{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}.pt.n{background:#e6f4ee;font-weight:700}
@@ -31,7 +35,7 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 #needle{position:absolute;left:50%;top:50%;width:6px;height:62px;margin-left:-3px;margin-top:-62px;background:#0b6b52;border-radius:3px;transform-origin:50% 100%}
 #needle::after{content:"🕋";position:absolute;top:-22px;left:-8px;font-size:20px}
 .c{text-align:center}
-@media(prefers-color-scheme:dark){header{--sk:#0e1a16}body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.card h2{color:#4fc3a1}.pt{border-color:#244036}.pt.n{background:#1d3a2f}.links a{background:#1d3a2f;color:#d7e8e0}.links a:hover{background:#27503f}form input{background:#fff}}
+@media(prefers-color-scheme:dark){#chg{background:#1d3a2f;color:#4fc3a1}#cbox input{background:#0e1a16;color:#d7e8e0;border-color:#244036}#cres div:hover{background:#1d3a2f}#cres small{color:#8fb0a2}#cauto{color:#4fc3a1}header{--sk:#0e1a16}body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.card h2{color:#4fc3a1}.pt{border-color:#244036}.pt.n{background:#1d3a2f}.links a{background:#1d3a2f;color:#d7e8e0}.links a:hover{background:#27503f}form input{background:#fff}}
 .card{transition:transform .15s}.card:hover{transform:translateY(-2px)}
 </style></head><body>
 <header><img src="logo.png" alt="" width="72" height="72" style="border-radius:16px;box-shadow:0 4px 14px #0006"><h1>🕌 بسم الله الرحمن الرحيم</h1><div class="d" id="date"></div>
@@ -56,7 +60,7 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 <main>
 <div class="card"><h2>📖 আজকের আয়াত</h2><div class="ar" id="ayah"></div><p id="ayahbn"></p><small id="ayahref"></small></div>
 <div class="card"><h2>📜 আজকের হাদীস</h2><div class="ar" id="hadith"></div><p id="hadithbn"></p><small id="hadithref"></small></div>
-<div class="card"><h2>🕓 নামাজের সময় <small id="city"></small></h2><div id="times">লোড হচ্ছে...</div></div>
+<div class="card"><h2>🕓 নামাজের সময় <small id="city"></small> <button id="chg" title="এলাকা বদলান">📍 বদলান</button></h2><div id="cbox" hidden><input id="cq" placeholder="শহর বা এলাকার নাম লিখুন (যেমন: Mirpur Dhaka)"><div id="cres"></div><button id="cauto" hidden>🔄 অটো (ইন্টারনেট থেকে)</button></div><div id="times">লোড হচ্ছে...</div></div>
 <div class="card c"><h2>🧭 কিবলা দিক</h2><div id="compass"><div id="needle"></div></div><div id="qdeg">লোড হচ্ছে...</div><small>উত্তর (N) থেকে ঘড়ির কাঁটার দিকে কোণ</small></div>
 <div class="card"><h2>🔗 ইসলামিক সাইট</h2><div class="links">
 <a href="https://quran.com">কুরআন</a><a href="https://sunnah.com">সুন্নাহ.কম</a>
@@ -112,8 +116,20 @@ async function locate(){ // several free IP-geolocation services; ipapi.co is la
   try{const j=await (await fetch(u)).json();const la=+j.latitude,lo=+j.longitude;
    if(j.success!==false&&isFinite(la)&&isFinite(lo)&&(la||lo))return{lat:la,lon:lo,c:j.city||''}}catch{}}
  return null}
+chg.onclick=()=>{cbox.hidden=!cbox.hidden;if(!cbox.hidden)cq.focus()};
+cauto.onclick=()=>{wv.postMessage({type:'set',key:'City',value:null});setTimeout(()=>location.reload(),300)};
+let ct;cq.oninput=()=>{clearTimeout(ct);const q=cq.value.trim();if(q.length<2){cres.innerHTML='';return}
+ ct=setTimeout(async()=>{try{const j=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=20&language=en&name='+encodeURIComponent(q.split(/[ ,]+/)[0]))).json();
+  const w=q.toLowerCase().split(/[ ,]+/).slice(1);let r=(j.results||[]);
+  if(w.length)r=r.filter(x=>w.every(t=>[x.name,x.admin1,x.admin2,x.admin3,x.country].join(' ').toLowerCase().includes(t))).concat(r.filter(x=>!w.every(t=>[x.name,x.admin1,x.admin2,x.admin3,x.country].join(' ').toLowerCase().includes(t))));
+  r=r.slice(0,8);cres.innerHTML=r.length?r.map((x,i)=>`<div data-i="${i}">${x.name} <small>${[x.admin2||x.admin1,x.country].filter(Boolean).join(', ')}</small></div>`).join(''):'<div>কিছু পাওয়া যায়নি</div>';
+  cres.onclick=e=>{const d=e.target.closest('div[data-i]');if(!d)return;const x=r[+d.dataset.i];
+   wv.postMessage({type:'set',key:'City',value:{name:x.name,lat:x.latitude,lon:x.longitude}});setTimeout(()=>location.reload(),300)}
+ }catch{cres.innerHTML='<div>খুঁজে পাওয়া যায়নি (ইন্টারনেট?)</div>'}},350)};
 (async()=>{const st=await getSt();let lat=23.8103,lon=90.4125,c="ঢাকা";
- const L=await locate();if(L){lat=L.lat;lon=L.lon;c=L.c||c}else c+=" (ডিফল্ট)";
+ const manual=!!(st.CityName&&(st.CityLat||st.CityLon));
+ if(manual){lat=st.CityLat;lon=st.CityLon;c=st.CityName;cauto.hidden=false}
+ else{const L=await locate();if(L){lat=L.lat;lon=L.lon;c=L.c||c}else c+=" (ডিফল্ট)"}
  const q=qibla(lat,lon);needle.style.transform=`rotate(${q}deg)`;qdeg.textContent=q.toFixed(1)+"° ("+c+")";
  city.textContent="– "+c;
  try{const j=await (await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=${st.Method||1}&school=1`)).json();

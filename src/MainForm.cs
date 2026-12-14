@@ -685,6 +685,11 @@ class MainForm : Form
                         case "Azan": st.Azan = v.GetBoolean(); break;
                         case "Chip": st.Chip = v.GetBoolean(); LayoutToolbar(); break;
                         case "Method": st.Method = v.GetInt32(); _ = RefreshPrayers(); break;
+                        case "City":
+                            if (v.ValueKind == JsonValueKind.Object)
+                            { st.CityName = v.GetProperty("name").GetString() ?? ""; st.CityLat = v.GetProperty("lat").GetDouble(); st.CityLon = v.GetProperty("lon").GetDouble(); }
+                            else { st.CityName = ""; st.CityLat = st.CityLon = 0; }
+                            _ = RefreshPrayers(); break;
                     }
                     Store.SaveSettings();
                     break;
@@ -1001,7 +1006,7 @@ class MainForm : Form
     // ---------- prayer ----------
     async Task RefreshPrayers()
     {
-        try { prayers = await PrayerService.LoadAsync(Store.Settings.Method); Tick(); LayoutToolbar(); }
+        try { prayers = await PrayerService.LoadAsync(Store.Settings.Method, Store.Settings.CityName, Store.Settings.CityLat, Store.Settings.CityLon); Tick(); LayoutToolbar(); }
         catch { prayers = null; prayerChip.Visible = false; }
     }
 
