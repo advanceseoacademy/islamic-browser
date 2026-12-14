@@ -25,6 +25,11 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 #cres div{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}#cres div:hover{background:#e6f4ee}#cres small{color:#6b8279}
 #cauto{margin-top:6px;border:0;background:none;color:#0b6b52;cursor:pointer;font-size:13px}
 .nx{border:0;background:#e6f4ee;border-radius:50%;width:26px;height:26px;cursor:pointer;font-size:13px;margin-left:4px;vertical-align:middle}.nx:hover{background:#cfe8dc}
+.tz{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-bottom:6px}.tz button{border:0;background:#e6f4ee;color:#0b3d2e;border-radius:14px;padding:4px 10px;font-size:12.5px;cursor:pointer}.tz button.on{background:#0b6b52;color:#fff}
+#tbtn{position:relative;width:150px;height:150px;border:0;background:none;color:#0b6b52;cursor:pointer;border-radius:50%;margin:4px auto;display:block;-webkit-user-select:none;user-select:none}
+#tbtn:active svg{transform:scale(.96)}#tbtn svg{transition:transform .08s}#tring{transition:stroke-dashoffset .15s}
+#tn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700}
+#tinfo{font-size:13px;color:#6b8279;margin:2px 0 4px}#treset{border:0;background:none;color:#0b6b52;cursor:pointer;font-size:13px}
 .card h2{margin:0 0 10px;font-size:17px;color:#0b6b52}
 .ar{font-size:28px;direction:rtl;text-align:right;line-height:1.9;font-family:"Traditional Arabic","Amiri",serif}
 .pt{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}.pt.n{background:#e6f4ee;font-weight:700}
@@ -37,7 +42,7 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 #needle{position:absolute;left:50%;top:50%;width:6px;height:62px;margin-left:-3px;margin-top:-62px;background:#0b6b52;border-radius:3px;transform-origin:50% 100%}
 #needle::after{content:"🕋";position:absolute;top:-22px;left:-8px;font-size:20px}
 .c{text-align:center}
-@media(prefers-color-scheme:dark){.nx{background:#1d3a2f}.nx:hover{background:#27503f}#chg{background:#1d3a2f;color:#4fc3a1}#cbox input{background:#0e1a16;color:#d7e8e0;border-color:#244036}#cres div:hover{background:#1d3a2f}#cres small{color:#8fb0a2}#cauto{color:#4fc3a1}header{--sk:#0e1a16}body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.card h2{color:#4fc3a1}.pt{border-color:#244036}.pt.n{background:#1d3a2f}.links a{background:#1d3a2f;color:#d7e8e0}.links a:hover{background:#27503f}form input{background:#fff}}
+@media(prefers-color-scheme:dark){.tz button{background:#1d3a2f;color:#d7e8e0}.tz button.on{background:#14705a;color:#fff}#tbtn,#treset{color:#4fc3a1}#tinfo{color:#8fb0a2}.nx{background:#1d3a2f}.nx:hover{background:#27503f}#chg{background:#1d3a2f;color:#4fc3a1}#cbox input{background:#0e1a16;color:#d7e8e0;border-color:#244036}#cres div:hover{background:#1d3a2f}#cres small{color:#8fb0a2}#cauto{color:#4fc3a1}header{--sk:#0e1a16}body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.card h2{color:#4fc3a1}.pt{border-color:#244036}.pt.n{background:#1d3a2f}.links a{background:#1d3a2f;color:#d7e8e0}.links a:hover{background:#27503f}form input{background:#fff}}
 .card{transition:transform .15s}.card:hover{transform:translateY(-2px)}
 </style></head><body>
 <header><img src="logo.png" alt="" width="72" height="72" style="border-radius:16px;box-shadow:0 4px 14px #0006"><h1>🕌 بسم الله الرحمن الرحيم</h1><div class="d" id="date"></div>
@@ -70,6 +75,10 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 <a href="https://www.islamhouse.com/bn">ইসলামহাউস</a><a href="https://hadithbd.com">হাদিস বিডি</a>
 <a href="https://www.youtube.com/@MercifulServant">Merciful Servant</a><a href="https://www.alim.org">Alim.org</a>
 </div></div>
+<div class="card c" id="tasbih"><h2>📿 তাসবীহ</h2>
+<div class="tz" id="tz"><button data-z="0" class="on">সুবহানাল্লাহ</button><button data-z="1">আলহামদুলিল্লাহ</button><button data-z="2">আল্লাহু আকবার</button></div>
+<button id="tbtn" aria-label="গুনুন"><svg viewBox="0 0 120 120" width="150" height="150"><circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="8"/><circle id="tring" cx="60" cy="60" r="54" fill="none" stroke="#d4af37" stroke-width="8" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="339.3" transform="rotate(-90 60 60)"/></svg><span id="tn">0</span></button>
+<div id="tinfo"></div><button id="treset">↺ রিসেট</button></div>
 </main>
 <script>
 const ayat=[
@@ -132,6 +141,18 @@ function showAyah(){const a=ayat[(day+ao)%ayat.length];ayah.textContent=a[0];aya
 function showHadith(){const h=hadith[(day*3+ho)%hadith.length];hadith_.textContent=h[0];hadithbn.textContent=h[1];hadithref.textContent=h[2]}
 showAyah();showHadith();
 anext.onclick=()=>{ao++;showAyah()};hnext.onclick=()=>{ho++;showHadith()};
+// tasbih counter: remembers each dhikr's count on this device
+const ZK=[["সুবহানাল্লাহ","سُبْحَانَ اللَّهِ"],["আলহামদুলিল্লাহ","الْحَمْدُ لِلَّهِ"],["আল্লাহু আকবার","اللَّهُ أَكْبَرُ"]];
+let zi=0,zc=[0,0,0];try{zc=JSON.parse(localStorage.getItem('ibTasbih')||'[0,0,0]');zi=+localStorage.getItem('ibTasbihI')||0}catch{}
+function zshow(){const n=zc[zi]||0,r=n%33;tn.textContent=n.toLocaleString('bn-BD');
+ tring.style.strokeDashoffset=339.3*(1-(n&&r===0?1:r/33));
+ tinfo.textContent=ZK[zi][1]+" — ৩৩ এর "+(n&&r===0?33:r).toLocaleString('bn-BD')+" · "+Math.floor(n/33).toLocaleString('bn-BD')+" বার সম্পন্ন";
+ document.querySelectorAll('#tz button').forEach((b,i)=>b.classList.toggle('on',i===zi));
+ try{localStorage.setItem('ibTasbih',JSON.stringify(zc));localStorage.setItem('ibTasbihI',zi)}catch{}}
+tbtn.onclick=()=>{zc[zi]=(zc[zi]||0)+1;zshow();if(zc[zi]%33===0&&navigator.vibrate)navigator.vibrate(60)};
+treset.onclick=()=>{zc[zi]=0;zshow()};
+tz.onclick=e=>{const b=e.target.closest('button[data-z]');if(b){zi=+b.dataset.z;zshow()}};
+zshow();
 const now=new Date();
 date.textContent=now.toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+"  |  "+
  new Intl.DateTimeFormat('bn-BD-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now);
