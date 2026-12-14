@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if f == [.command, .shift], ch == "}" || ch == "]" { self?.active?.cycleTab(1); return nil }
             return e
         }
+        Blocker.load(); Task { await Blocker.refresh() }
         Blocker.compileAdRules { [self] in
             ready = true
             let c = newWindow(restore: pendingURLs.isEmpty)

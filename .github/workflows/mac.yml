@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build app
-        run: bash mac/build.sh 1.5.3
+        run: bash mac/build.sh 1.5.4
       - name: Launch and take a screenshot
         run: |
           export IB_DATA_ROOT="$RUNNER_TEMP/ibdata"
@@ -23,6 +23,12 @@ jobs:
           screencapture -x "$RUNNER_TEMP/shot2.png" || true
           open -a "$APP" "https://example.com" || true; sleep 8
           screencapture -x "$RUNNER_TEMP/shot3.png" || true
+          open -a "$APP" "https://123sex.top" || true; sleep 5
+          screencapture -x "$RUNNER_TEMP/shot_bl1.png" || true
+          open -a "$APP" "https://www.google.com/search?q=porn+videos" || true; sleep 5
+          screencapture -x "$RUNNER_TEMP/shot_bl2.png" || true
+          open -a "$APP" "https://www.google.com/search?q=namaz+time" || true; sleep 8
+          screencapture -x "$RUNNER_TEMP/shot_bl3.png" || true
           pkill -f IslamicBrowser || true; killall UserNotificationCenter 2>/dev/null || true; sleep 3
           IB_TEST_SUGGEST="gmail" "$APP/Contents/MacOS/IslamicBrowser" > "$RUNNER_TEMP/app2.log" 2>&1 &
           sleep 14

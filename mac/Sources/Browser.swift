@@ -693,9 +693,19 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             wv.evaluateJavaScript("window.__ibRecv(\(s))", completionHandler: nil)
         }
         switch type {
-        case "getSettings": reply(Store.settings.dict)
+        case "getSettings":
+            var o = Store.settings.dict; o["HasPin"] = Pin.has; o["ListSize"] = Blocker.listSize; reply(o)
+        case "setPin":
+            let ok = Pin.verify(d["old"] as? String) && Pin.set((d["pin"] as? String) ?? "")
+            reply(["pinResult": ok ? "set" : "bad"]); var o = Store.settings.dict; o["HasPin"] = Pin.has; o["ListSize"] = Blocker.listSize; reply(o)
+        case "removePin":
+            let ok = Pin.verify(d["pin"] as? String); if ok { Pin.clear() }
+            reply(["pinResult": ok ? "removed" : "bad"]); var o = Store.settings.dict; o["HasPin"] = Pin.has; o["ListSize"] = Blocker.listSize; reply(o)
         case "set":
             guard let k = d["key"] as? String, let v = d["value"] else { return }
+            if k == "Blocker", (v as? Bool) == false, Pin.has, !Pin.verify(d["pin"] as? String) {
+                reply(["pinResult": "bad"]); var o = Store.settings.dict; o["HasPin"] = Pin.has; o["ListSize"] = Blocker.listSize; reply(o); return
+            }
             Store.settings.set(k, v); Store.saveSettings()
             if k == "Theme" { (NSApp.delegate as? AppDelegate)?.applyTheme() }
             if k == "Chip" { layoutAll() }
@@ -792,11 +802,17 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     // MARK: Navigation
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         let tab = tabs.first { $0.webView === w }
-        if let u = a.request.url, a.targetFrame?.isMainFrame ?? true, let host = u.host, ["http", "https"].contains(u.scheme ?? ""), Blocker.isHaram(host) {
-            decisionHandler(.cancel)
-            tab?.shownURL = u.absoluteString
-            w.loadHTMLString(Blocker.page, baseURL: URL(string: "https://blocked.invalid/"))
-            return
+        if let u = a.request.url, a.targetFrame?.isMainFrame ?? true, let host = u.host, ["http", "https"].contains(u.scheme ?? "") {
+            if Blocker.isHaram(host) || Blocker.isBadSearch(u) {
+                decisionHandler(.cancel)
+                tab?.shownURL = u.absoluteString
+                w.loadHTMLString(Blocker.isHaram(host) ? Blocker.page : Blocker.searchPage, baseURL: URL(string: "https://blocked.invalid/"))
+                return
+            }
+            if let safe = Blocker.safeSearchURL(u) { decisionHandler(.cancel); w.load(URLRequest(url: safe)); return }
+            if Blocker.needsYouTubeRestrict(host), a.request.value(forHTTPHeaderField: "YouTube-Restrict") == nil {
+                decisionHandler(.cancel); var r = a.request; r.setValue("Strict", forHTTPHeaderField: "YouTube-Restrict"); w.load(r); return
+            }
         }
         if (a.targetFrame?.isMainFrame ?? false), a.request.url?.host != "blocked.invalid" { tab?.shownURL = nil }
         decisionHandler(a.shouldPerformDownload ? .download : .allow)
