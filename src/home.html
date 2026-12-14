@@ -24,6 +24,7 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 #cbox{margin:0 0 10px}#cbox input{width:100%;padding:8px 12px;border:1px solid #c9ddd3;border-radius:10px;font-size:14px;background:#fff;color:#13322a}
 #cres div{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}#cres div:hover{background:#e6f4ee}#cres small{color:#6b8279}
 #cauto{margin-top:6px;border:0;background:none;color:#0b6b52;cursor:pointer;font-size:13px}
+.nx{border:0;background:#e6f4ee;border-radius:50%;width:26px;height:26px;cursor:pointer;font-size:13px;margin-left:4px;vertical-align:middle}.nx:hover{background:#cfe8dc}
 .card h2{margin:0 0 10px;font-size:17px;color:#0b6b52}
 .ar{font-size:28px;direction:rtl;text-align:right;line-height:1.9;font-family:"Traditional Arabic","Amiri",serif}
 .pt{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}.pt.n{background:#e6f4ee;font-weight:700}
@@ -32,10 +33,11 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 .links a:hover{background:#cfe9dd}
 #compass{width:150px;height:150px;border:3px solid #0b6b52;border-radius:50%;margin:8px auto;position:relative}
 #compass::before{content:"N";position:absolute;top:2px;left:50%;transform:translateX(-50%);font-weight:700;color:#c00}
+.cd{position:absolute;font-size:12px;color:#6b8279}
 #needle{position:absolute;left:50%;top:50%;width:6px;height:62px;margin-left:-3px;margin-top:-62px;background:#0b6b52;border-radius:3px;transform-origin:50% 100%}
 #needle::after{content:"🕋";position:absolute;top:-22px;left:-8px;font-size:20px}
 .c{text-align:center}
-@media(prefers-color-scheme:dark){#chg{background:#1d3a2f;color:#4fc3a1}#cbox input{background:#0e1a16;color:#d7e8e0;border-color:#244036}#cres div:hover{background:#1d3a2f}#cres small{color:#8fb0a2}#cauto{color:#4fc3a1}header{--sk:#0e1a16}body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.card h2{color:#4fc3a1}.pt{border-color:#244036}.pt.n{background:#1d3a2f}.links a{background:#1d3a2f;color:#d7e8e0}.links a:hover{background:#27503f}form input{background:#fff}}
+@media(prefers-color-scheme:dark){.nx{background:#1d3a2f}.nx:hover{background:#27503f}#chg{background:#1d3a2f;color:#4fc3a1}#cbox input{background:#0e1a16;color:#d7e8e0;border-color:#244036}#cres div:hover{background:#1d3a2f}#cres small{color:#8fb0a2}#cauto{color:#4fc3a1}header{--sk:#0e1a16}body{background:#0e1a16;color:#d7e8e0}.card{background:#16261f;box-shadow:none}.card h2{color:#4fc3a1}.pt{border-color:#244036}.pt.n{background:#1d3a2f}.links a{background:#1d3a2f;color:#d7e8e0}.links a:hover{background:#27503f}form input{background:#fff}}
 .card{transition:transform .15s}.card:hover{transform:translateY(-2px)}
 </style></head><body>
 <header><img src="logo.png" alt="" width="72" height="72" style="border-radius:16px;box-shadow:0 4px 14px #0006"><h1>🕌 بسم الله الرحمن الرحيم</h1><div class="d" id="date"></div>
@@ -58,10 +60,10 @@ main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;grid-template
 <path transform="translate(369,-34) scale(.5)" d="M12 3a9 9 0 1 0 9 12 7 7 0 0 1-9-12z" fill="#d4af37"/><path transform="translate(809,-34) scale(.5)" d="M12 3a9 9 0 1 0 9 12 7 7 0 0 1-9-12z" fill="#d4af37"/>
 </svg></header>
 <main>
-<div class="card"><h2>📖 আজকের আয়াত</h2><div class="ar" id="ayah"></div><p id="ayahbn"></p><small id="ayahref"></small></div>
-<div class="card"><h2>📜 আজকের হাদীস</h2><div class="ar" id="hadith"></div><p id="hadithbn"></p><small id="hadithref"></small></div>
+<div class="card"><h2>📖 আজকের আয়াত <button class="nx" id="anext" title="আরেকটি আয়াত">🔄</button></h2><div class="ar" id="ayah"></div><p id="ayahbn"></p><small id="ayahref"></small></div>
+<div class="card"><h2>📜 আজকের হাদীস <button class="nx" id="hnext" title="আরেকটি হাদীস">🔄</button></h2><div class="ar" id="hadith_"></div><p id="hadithbn"></p><small id="hadithref"></small></div>
 <div class="card"><h2>🕓 নামাজের সময় <small id="city"></small> <button id="chg" title="এলাকা বদলান">📍 বদলান</button></h2><div id="cbox" hidden><input id="cq" placeholder="শহর বা এলাকার নাম লিখুন (যেমন: Mirpur Dhaka)"><div id="cres"></div><button id="cauto" hidden>🔄 অটো (ইন্টারনেট থেকে)</button></div><div id="times">লোড হচ্ছে...</div></div>
-<div class="card c"><h2>🧭 কিবলা দিক</h2><div id="compass"><div id="needle"></div></div><div id="qdeg">লোড হচ্ছে...</div><small>উত্তর (N) থেকে ঘড়ির কাঁটার দিকে কোণ</small></div>
+<div class="card c"><h2>🧭 কিবলা দিক</h2><div id="compass"><b class="cd" style="right:-20px;top:50%;margin-top:-9px">E</b><b class="cd" style="bottom:-21px;left:50%;margin-left:-5px">S</b><b class="cd" style="left:-22px;top:50%;margin-top:-9px">W</b><div id="needle"></div></div><div id="qdeg" style="margin-top:26px">লোড হচ্ছে...</div><small>উত্তর (N) থেকে ঘড়ির কাঁটার দিকে কোণ</small></div>
 <div class="card"><h2>🔗 ইসলামিক সাইট</h2><div class="links">
 <a href="https://quran.com">কুরআন</a><a href="https://sunnah.com">সুন্নাহ.কম</a>
 <a href="https://islamqa.info/en">IslamQA</a><a href="https://muslimcentral.com">Muslim Central</a>
@@ -76,15 +78,60 @@ const ayat=[
 ["أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ","জেনে রাখো, আল্লাহর স্মরণেই অন্তরসমূহ প্রশান্ত হয়।","সূরা রা'দ ১৩:২৮"],
 ["لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا","আল্লাহ কাউকে তার সাধ্যের বাইরে দায়িত্ব দেন না।","সূরা বাকারা ২:২৮৬"],
 ["وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ","যে আল্লাহর উপর ভরসা করে, তার জন্য তিনিই যথেষ্ট।","সূরা তালাক ৬৫:৩"],
-["لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ","আল্লাহর রহমত থেকে নিরাশ হয়ো না।","সূরা যুমার ৩৯:৫৩"]];
+["لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ","আল্লাহর রহমত থেকে নিরাশ হয়ো না।","সূরা যুমার ৩৯:৫৩"],
+["إِنَّ اللَّهَ مَعَ الصَّابِرِينَ","নিশ্চয়ই আল্লাহ ধৈর্যশীলদের সাথে আছেন।","সূরা বাকারা ২:১৫৩"],
+["ادْعُونِي أَسْتَجِبْ لَكُمْ","তোমরা আমাকে ডাকো, আমি তোমাদের ডাকে সাড়া দেব।","সূরা গাফির ৪০:৬০"],
+["وَلَا تَهِنُوا وَلَا تَحْزَنُوا","তোমরা হীনবল হয়ো না এবং দুঃখ করো না।","সূরা আলে ইমরান ৩:১৩৯"],
+["فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ","সংকল্প করার পর আল্লাহর উপর ভরসা করো।","সূরা আলে ইমরান ৩:১৫৯"],
+["لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ","তোমরা কৃতজ্ঞ হলে আমি অবশ্যই তোমাদের আরও বাড়িয়ে দেব।","সূরা ইবরাহীম ১৪:৭"],
+["وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ","ধৈর্য ও নামাজের মাধ্যমে সাহায্য প্রার্থনা করো।","সূরা বাকারা ২:৪৫"],
+["إِنَّ الصَّلَاةَ تَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنكَرِ","নিশ্চয়ই নামাজ অশ্লীল ও মন্দ কাজ থেকে বিরত রাখে।","সূরা আনকাবুত ২৯:৪৫"],
+["إِنَّ أَكْرَمَكُمْ عِندَ اللَّهِ أَتْقَاكُمْ","আল্লাহর কাছে তোমাদের মধ্যে সবচেয়ে সম্মানিত সে, যে সবচেয়ে বেশি তাকওয়াবান।","সূরা হুজুরাত ৪৯:১৩"],
+["إِنَّمَا الْمُؤْمِنُونَ إِخْوَةٌ","মুমিনরা তো পরস্পর ভাই ভাই।","সূরা হুজুরাত ৪৯:১০"],
+["وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا","যে আল্লাহকে ভয় করে, আল্লাহ তার জন্য উত্তরণের পথ বের করে দেন।","সূরা তালাক ৬৫:২"],
+["وَقُل رَّبِّ زِدْنِي عِلْمًا","বলো, হে আমার রব, আমার জ্ঞান বাড়িয়ে দিন।","সূরা ত্বা-হা ২০:১১৪"],
+["رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ","হে আমাদের রব, দুনিয়াতে কল্যাণ দিন, আখিরাতে কল্যাণ দিন এবং আমাদের জাহান্নামের আযাব থেকে রক্ষা করুন।","সূরা বাকারা ২:২০১"],
+["وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ","তোমরা যেখানেই থাকো, তিনি তোমাদের সাথে আছেন।","সূরা হাদীদ ৫৭:৪"],
+["وَنَحْنُ أَقْرَبُ إِلَيْهِ مِنْ حَبْلِ الْوَرِيدِ","আমি তার গলার শিরার চেয়েও নিকটবর্তী।","সূরা কাফ ৫০:১৬"],
+["مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ","আপনার রব আপনাকে ত্যাগ করেননি এবং অসন্তুষ্টও হননি।","সূরা দুহা ৯৩:৩"],
+["قُلْ هُوَ اللَّهُ أَحَدٌ","বলুন, তিনিই আল্লাহ, এক ও অদ্বিতীয়।","সূরা ইখলাস ১১২:১"],
+["اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ","আল্লাহ ছাড়া কোনো ইলাহ নেই; তিনি চিরঞ্জীব, সবকিছুর ধারক।","আয়াতুল কুরসী, সূরা বাকারা ২:২৫৫"],
+["إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا","নিশ্চয়ই নামাজ মুমিনদের উপর নির্দিষ্ট সময়ে ফরয করা হয়েছে।","সূরা নিসা ৪:১০৩"],
+["فَبِأَيِّ آلَاءِ رَبِّكُمَا تُكَذِّبَانِ","অতএব তোমরা তোমাদের রবের কোন কোন নিয়ামত অস্বীকার করবে?","সূরা আর-রাহমান ৫৫:১৩"],
+["إِنَّمَا يُوَفَّى الصَّابِرُونَ أَجْرَهُم بِغَيْرِ حِسَابٍ","ধৈর্যশীলদের প্রতিদান বিনা হিসাবে পূর্ণরূপে দেওয়া হবে।","সূরা যুমার ৩৯:১০"],
+["لَا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ","আপনি ছাড়া কোনো ইলাহ নেই, আপনি পবিত্র; নিশ্চয়ই আমি জালিমদের অন্তর্ভুক্ত ছিলাম।","সূরা আম্বিয়া ২১:৮৭"]];
 const hadith=[
 ["إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ","নিশ্চয়ই সমস্ত আমল নিয়তের উপর নির্ভরশীল।","বুখারী ১, মুসলিম ১৯০৭"],
 ["الدِّينُ النَّصِيحَةُ","দ্বীন হলো কল্যাণ কামনা।","সহীহ মুসলিম ৫৫"],
-["خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ","তোমাদের মধ্যে সর্বোত্তম সে, যে কুরআন শেখে ও শেখায়।","সহীহ বুখারী ৫০২৭"]];
-const day=Math.floor(Date.now()/864e5);
-const a=ayat[day%ayat.length],h=hadith[day%hadith.length];
-ayah.textContent=a[0];ayahbn.textContent=a[1];ayahref.textContent=a[2];
-document.getElementById('hadith').textContent=h[0];hadithbn.textContent=h[1];hadithref.textContent=h[2];
+["خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ","তোমাদের মধ্যে সর্বোত্তম সে, যে কুরআন শেখে ও শেখায়।","সহীহ বুখারী ৫০২৭"],
+["مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ","যে আল্লাহ ও আখিরাতে বিশ্বাস রাখে, সে যেন ভালো কথা বলে অথবা চুপ থাকে।","বুখারী ৬০১৮, মুসলিম ৪৭"],
+["لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ","তোমাদের কেউ প্রকৃত মুমিন হবে না, যতক্ষণ না নিজের জন্য যা পছন্দ করে, ভাইয়ের জন্যও তা পছন্দ করে।","বুখারী ১৩, মুসলিম ৪৫"],
+["تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ صَدَقَةٌ","তোমার ভাইয়ের সামনে মুচকি হাসা সদকা।","জামে তিরমিযী ১৯৫৬"],
+["الطُّهُورُ شَطْرُ الْإِيمَانِ","পবিত্রতা ঈমানের অর্ধেক।","সহীহ মুসলিম ২২৩"],
+["الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ","প্রকৃত মুসলিম সে, যার জিহ্বা ও হাত থেকে অন্য মুসলিমরা নিরাপদ থাকে।","বুখারী ১০, মুসলিম ৪০"],
+["أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ","আল্লাহর কাছে সবচেয়ে প্রিয় আমল তা, যা নিয়মিত করা হয়, যদিও তা অল্প হয়।","বুখারী ৬৪৬৪, মুসলিম ৭৮৩"],
+["لَيْسَ الشَّدِيدُ بِالصُّرَعَةِ إِنَّمَا الشَّدِيدُ الَّذِي يَمْلِكُ نَفْسَهُ عِنْدَ الْغَضَبِ","প্রকৃত শক্তিশালী সে নয়, যে কুস্তিতে জেতে; বরং সে, যে রাগের সময় নিজেকে নিয়ন্ত্রণ করে।","বুখারী ৬১১৪, মুসলিম ২৬০৯"],
+["مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ","যে ইলম অন্বেষণে পথ চলে, আল্লাহ তার জন্য জান্নাতের পথ সহজ করে দেন।","সহীহ মুসলিম ২৬৯৯"],
+["كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ ثَقِيلَتَانِ فِي الْمِيزَانِ سُبْحَانَ اللَّهِ وَبِحَمْدِهِ سُبْحَانَ اللَّهِ الْعَظِيمِ","দুটি বাক্য জিহ্বায় হালকা, মীযানে ভারী: ‘সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযীম’।","বুখারী ৬৪০৬, মুসলিম ২৬৯৪"],
+["مَنْ لَا يَرْحَمْ لَا يُرْحَمْ","যে দয়া করে না, তাকে দয়া করা হয় না।","বুখারী ৫৯৯৭, মুসলিম ২৩১৮"],
+["الْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ","উত্তম কথা সদকা।","বুখারী ২৯৮৯, মুসলিম ১০০৯"],
+["الْحَيَاءُ مِنَ الْإِيمَانِ","লজ্জাশীলতা ঈমানের অংশ।","বুখারী ২৪, মুসলিম ৩৬"],
+["إِنَّ اللَّهَ جَمِيلٌ يُحِبُّ الْجَمَالَ","আল্লাহ সুন্দর, তিনি সৌন্দর্য ভালোবাসেন।","সহীহ মুসলিম ৯১"],
+["مَنْ صَلَّى عَلَيَّ وَاحِدَةً صَلَّى اللَّهُ عَلَيْهِ بِهَا عَشْرًا","যে আমার উপর একবার দরূদ পাঠ করে, আল্লাহ তার উপর দশবার রহমত বর্ষণ করেন।","সহীহ মুসলিম ৪০৮"],
+["مَنْ دَلَّ عَلَى خَيْرٍ فَلَهُ مِثْلُ أَجْرِ فَاعِلِهِ","যে কল্যাণের পথ দেখায়, সে ওই কাজ সম্পাদনকারীর সমান সওয়াব পায়।","সহীহ মুসলিম ১৮৯৩"],
+["الْمُؤْمِنُ لِلْمُؤْمِنِ كَالْبُنْيَانِ يَشُدُّ بَعْضُهُ بَعْضًا","এক মুমিন অন্য মুমিনের জন্য ইমারতের মতো; এর এক অংশ অপর অংশকে মজবুত করে।","বুখারী ৪৮১, মুসলিম ২৫৮৫"],
+["مَنْ غَشَّنَا فَلَيْسَ مِنَّا","যে আমাদের ধোঁকা দেয়, সে আমাদের দলভুক্ত নয়।","সহীহ মুসলিম ১০১"],
+["الْيَدُ الْعُلْيَا خَيْرٌ مِنَ الْيَدِ السُّفْلَى","উপরের হাত (দাতার) নিচের হাতের (গ্রহীতার) চেয়ে উত্তম।","বুখারী ১৪২৯, মুসলিম ১০৩৩"],
+["اتَّقُوا النَّارَ وَلَوْ بِشِقِّ تَمْرَةٍ","এক টুকরো খেজুর দান করে হলেও জাহান্নাম থেকে বাঁচো।","বুখারী ১৪১৭, মুসলিম ১০১৬"],
+["إِنَّ مِنْ أَحَبِّكُمْ إِلَيَّ أَحْسَنَكُمْ أَخْلَاقًا","তোমাদের মধ্যে আমার কাছে সবচেয়ে প্রিয় সে, যার চরিত্র সবচেয়ে সুন্দর।","সহীহ বুখারী ৩৫৫৯"],
+["الدُّعَاءُ هُوَ الْعِبَادَةُ","দুআই ইবাদত।","জামে তিরমিযী ৩৩৭১"]];
+// "today" follows the LOCAL calendar day (it used to flip at 6 AM Bangladesh time because it used UTC)
+const day=Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
+let ao=0,ho=0;
+function showAyah(){const a=ayat[(day+ao)%ayat.length];ayah.textContent=a[0];ayahbn.textContent=a[1];ayahref.textContent=a[2]}
+function showHadith(){const h=hadith[(day*3+ho)%hadith.length];hadith_.textContent=h[0];hadithbn.textContent=h[1];hadithref.textContent=h[2]}
+showAyah();showHadith();
+anext.onclick=()=>{ao++;showAyah()};hnext.onclick=()=>{ho++;showHadith()};
 const now=new Date();
 date.textContent=now.toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+"  |  "+
  new Intl.DateTimeFormat('bn-BD-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now);
@@ -130,7 +177,9 @@ let ct;cq.oninput=()=>{clearTimeout(ct);const q=cq.value.trim();if(q.length<2){c
  const manual=!!(st.CityName&&(st.CityLat||st.CityLon));
  if(manual){lat=st.CityLat;lon=st.CityLon;c=st.CityName;cauto.hidden=false}
  else{const L=await locate();if(L){lat=L.lat;lon=L.lon;c=L.c||c}else c+=" (ডিফল্ট)"}
- const q=qibla(lat,lon);needle.style.transform=`rotate(${q}deg)`;qdeg.textContent=q.toFixed(1)+"° ("+c+")";
+ const q=qibla(lat,lon);needle.style.transform=`rotate(${q}deg)`;const W=["উত্তর","উত্তর-পূর্ব","পূর্ব","দক্ষিণ-পূর্ব","দক্ষিণ","দক্ষিণ-পশ্চিম","পশ্চিম","উত্তর-পশ্চিম"];
+ const rr=Math.PI/180,dd=2*6371*Math.asin(Math.sqrt(Math.sin((21.4225-lat)*rr/2)**2+Math.cos(lat*rr)*Math.cos(21.4225*rr)*Math.sin((39.8262-lon)*rr/2)**2));
+ qdeg.innerHTML=`<b>${W[Math.round(q/45)%8]} দিকে</b> — ${q.toFixed(1)}° (${c})<br><small>কাবা ঘর প্রায় ${Math.round(dd).toLocaleString('bn-BD')} কিমি দূরে</small>`;
  city.textContent="– "+c;
  try{const j=await (await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=${st.Method||1}&school=1`)).json();
   const t=j.data.timings,bn={Fajr:"ফজর",Dhuhr:"যোহর",Asr:"আসর",Maghrib:"মাগরিব",Isha:"এশা"};
