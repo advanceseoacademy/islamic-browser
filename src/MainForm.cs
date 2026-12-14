@@ -40,6 +40,7 @@ class MainForm : Form
     (string origin, string user, string pass)? pendingSave;
     readonly Panel findBar = new() { Dock = DockStyle.Top, Visible = false };
     readonly TextBox findBox = new() { BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 10.5f) };
+    readonly Label findCount = new() { AutoSize = true };
     readonly IconButton findPrev = new("\uE70E"), findNext = new("\uE70D"), findClose = new("\uE711");
     readonly Chip prayerChip = new() { Visible = false, Cursor = Cursors.Hand };
     readonly Chip updateChip = new() { Visible = false, Fill = Theme.Gold, Fore = Theme.Green, Cursor = Cursors.Hand };
@@ -121,12 +122,13 @@ class MainForm : Form
         saveNever.Click += (_, _) => { if (pendingSave is { } p) Vault.SetNever(p.origin); HideSaveBar(); };
 
         findBar.Height = S(40);
-        foreach (Control c in new Control[] { findBox, findPrev, findNext, findClose }) findBar.Controls.Add(c);
+        foreach (Control c in new Control[] { findBox, findCount, findPrev, findNext, findClose }) findBar.Controls.Add(c);
         findBar.Resize += (_, _) =>
         {
             findBox.SetBounds(S(14), (findBar.Height - findBox.Height) / 2, S(300), findBox.Height);
             int x = findBox.Right + S(8), sz = S(32);
             foreach (var b in new[] { findPrev, findNext, findClose }) { b.SetBounds(x, S(4), sz, sz); x += sz + S(2); }
+            findCount.Location = new Point(x + S(6), (findBar.Height - findCount.Height) / 2);
         };
         findBar.Paint += (_, e) => e.Graphics.DrawLine(new Pen(Theme.Hover), 0, findBar.Height - 1, findBar.Width, findBar.Height - 1);
         findPrev.Click += (_, _) => DoFind(true);
@@ -208,17 +210,42 @@ class MainForm : Form
     void ShowFind() { findBar.Visible = true; findBox.Focus(); findBox.SelectAll(); }
     void CloseFind()
     {
-        findBar.Visible = false;
-        _ = Cur?.View.CoreWebView2?.ExecuteScriptAsync("window.getSelection().removeAllRanges()");
+        findBar.Visible = false; findCount.Text = "";
+        var core = Cur?.View.CoreWebView2;
+        try { core?.Find.Stop(); } catch { _ = core?.ExecuteScriptAsync("window.getSelection().removeAllRanges()"); }
         Cur?.View.Focus();
     }
-    void DoFind(bool backwards, bool fresh = false)
+    string lastTerm = ""; CoreWebView2? hookedFind;
+    // Uses the browser's built-in find (searches every frame, e.g. editor iframes, and highlights all matches).
+    async void DoFind(bool backwards, bool fresh = false)
     {
         var core = Cur?.View.CoreWebView2; var t = findBox.Text;
-        if (core == null || t.Length == 0) return;
-        var js = (fresh ? "window.getSelection().removeAllRanges();" : "") +
-                 $"window.find({JsonSerializer.Serialize(t)},false,{(backwards ? "true" : "false")},true)";
-        _ = core.ExecuteScriptAsync(js);
+        if (core == null) return;
+        if (t.Length == 0) { try { core.Find.Stop(); } catch { } findCount.Text = ""; lastTerm = ""; return; }
+        try
+        {
+            var f = core.Find;
+            if (hookedFind != core)
+            {
+                hookedFind = core;
+                void upd() { if (Cur?.View.CoreWebView2 == core) findCount.Text = f.MatchCount == 0 ? "০/০" : $"{f.ActiveMatchIndex}/{f.MatchCount}"; }
+                f.MatchCountChanged += (_, _) => upd(); f.ActiveMatchIndexChanged += (_, _) => upd();
+            }
+            if (fresh || t != lastTerm)
+            {
+                lastTerm = t;
+                var o = env.CreateFindOptions();
+                o.FindTerm = t; o.ShouldHighlightAllMatches = true; o.SuppressDefaultFindDialog = true;
+                await f.StartAsync(o);
+            }
+            else if (backwards) f.FindPrevious(); else f.FindNext();
+        }
+        catch   // older WebView2 runtime without the find API
+        {
+            var js = (fresh ? "window.getSelection().removeAllRanges();" : "") +
+                     $"window.find({JsonSerializer.Serialize(t)},false,{(backwards ? "true" : "false")},true)";
+            _ = core.ExecuteScriptAsync(js);
+        }
     }
 
     static bool SystemDark() => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int v && v == 0;
@@ -233,6 +260,7 @@ class MainForm : Form
         foreach (var b in new[] { back, fwd, reload, home, menuBtn, starBtn, findPrev, findNext, findClose }) b.Recolor();
         popup.BackColor = Theme.MenuBg;
         address.Input.ForeColor = Theme.Text; address.Input.BackColor = Theme.Field; address.Invalidate();
+        findCount.ForeColor = Theme.Text; findCount.BackColor = Theme.Surface;
         findBox.BackColor = Theme.Field; findBox.ForeColor = Theme.Text;
         if (prayers != null) Tick();
         menu.Items.Clear(); BuildMenu();
