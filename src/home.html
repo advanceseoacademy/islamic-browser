@@ -154,8 +154,20 @@ treset.onclick=()=>{zc[zi]=0;zshow()};
 tz.onclick=e=>{const b=e.target.closest('button[data-z]');if(b){zi=+b.dataset.z;zshow()}};
 zshow();
 const now=new Date();
+// Hijri date: the browser's own umalqura calendar when it has one (desktop); otherwise (Android WebView) the tabular algorithm
+function hijri(d){
+ try{const f=new Intl.DateTimeFormat('bn-BD-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'});
+  if(f.resolvedOptions().calendar==='islamic-umalqura')return f.format(d)}catch{}
+ const M=["মুহাররম","সফর","রবিউল আউয়াল","রবিউস সানি","জমাদিউল আউয়াল","জমাদিউস সানি","রজব","শাবান","রমজান","শাওয়াল","জিলকদ","জিলহজ"];
+ const jd=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)+2440588; // Julian day number
+ const l=jd-1948440+10632,n=Math.floor((l-1)/10631),l2=l-10631*n+354,
+  j=(Math.floor((10985-l2)/5316))*(Math.floor((50*l2)/17719))+(Math.floor(l2/5670))*(Math.floor((43*l2)/15238)),
+  l3=l2-(Math.floor((30-j)/15))*(Math.floor((17719*j)/50))-(Math.floor(j/16))*(Math.floor((15238*j)/43))+29,
+  m=Math.floor((24*l3)/709),day=l3-Math.floor((709*m)/24),y=30*n+j-30;
+ const bn=x=>x.toLocaleString('bn-BD',{useGrouping:false});
+ return bn(day)+" "+M[m-1]+", "+bn(y)+" হিজরি"}
 date.textContent=now.toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+"  |  "+
- new Intl.DateTimeFormat('bn-BD-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now);
+ hijri(now);
 function qibla(lat,lon){const r=Math.PI/180,kl=21.4225*r,ko=39.8262*r,l=lat*r,dl=ko-lon*r;
  return (Math.atan2(Math.sin(dl),Math.cos(l)*Math.tan(kl)-Math.sin(l)*Math.cos(dl))/r+360)%360;}
 const wv=window.chrome&&window.chrome.webview;
