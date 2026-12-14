@@ -38,7 +38,11 @@ jobs:
       - name: Build APK
         run: |
           IFS=. read -r MA MI PA <<< "$APP_VERSION"
-          gradle -p android :app:assembleRelease -Pvname="$APP_VERSION" -Pvcode=$((MA*10000+MI*100+PA)) --no-daemon
+          # Maven Central sometimes answers 429 to shared runners: retry
+          for i in 1 2 3 4; do
+            gradle -p android :app:assembleRelease -Pvname="$APP_VERSION" -Pvcode=$((MA*10000+MI*100+PA)) --no-daemon && break
+            [ $i = 4 ] && exit 1; echo "retry $i"; sleep 90
+          done
           mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk out/IslamicBrowser-android.apk
           ls -la out
       - uses: actions/upload-artifact@v4
