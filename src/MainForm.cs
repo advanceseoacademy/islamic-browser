@@ -814,7 +814,7 @@ class MainForm : Form
     }
     void FocusAddressBar() { address.Input.Focus(); address.Input.SelectAll(); }
 
-    async Task AddTab(string url, string? title = null, bool lazy = false, int? insertAt = null)
+    async Task AddTab(string url, string? title = null, bool lazy = false, int? insertAt = null, bool background = false)
     {
         if (env == null) return;
         var tab = new BTab();
@@ -823,7 +823,7 @@ class MainForm : Form
         content.Controls.Add(tab.View);
         int at = Math.Clamp(insertAt ?? tabs.Count, 0, tabs.Count);
         tabs.Insert(at, tab); strip.Items.Insert(at, tab.Item);
-        Select(at);
+        if (!background) Select(at);
         await tab.View.EnsureCoreWebView2Async(env);
         var core = tab.View.CoreWebView2;
         var mode = Store.Settings.Theme;
@@ -895,11 +895,23 @@ class MainForm : Form
             catch { tab.Item.Icon = null; }
             strip.Invalidate();
         };
-        core.NewWindowRequested += async (_, e) => { e.Handled = true; await AddTab(e.Uri); };
+        core.NewWindowRequested += async (_, e) =>
+        {
+            e.Handled = true;
+            // links opened from a page: new tab goes right next to this one, and you stay where you are
+            int from = tabs.IndexOf(tab); if (from < 0) { await AddTab(e.Uri); return; }
+            int after = from;
+            if (bgOpener == tab && bgLast != null && tabs.IndexOf(bgLast) > from) after = tabs.IndexOf(bgLast);
+            var before = tabs.ToHashSet();
+            await AddTab(e.Uri, insertAt: after + 1, background: true);
+            bgOpener = tab; bgLast = tabs.FirstOrDefault(x => !before.Contains(x));
+        };
         if (lazy) { tab.PendingUrl = url; strip.Invalidate(); }
         else core.Navigate(url);
         SaveSession();
     }
+
+    BTab? bgOpener, bgLast;
 
     void CloseTab(int i)
     {
