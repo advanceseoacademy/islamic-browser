@@ -34,6 +34,26 @@ static class Updater
         catch { return null; }                            // offline etc. — ignore silently
     }
 
+    public static bool Ready => _pending != null;
+    public static string? ReadyVersion => _pending?.Item2.TargetFullRelease.Version.ToString();
+
+    /// For the About dialog: "dev" (not installed), "latest", "ready" (downloaded, version set), or "error".
+    public static async Task<(string status, string? version)> CheckForAboutAsync()
+    {
+        try
+        {
+            if (_pending != null) return ("ready", ReadyVersion);
+            var mgr = new UpdateManager(CreateSource());
+            if (!mgr.IsInstalled) return ("dev", null);
+            var info = await mgr.CheckForUpdatesAsync();
+            if (info == null) return ("latest", null);
+            await mgr.DownloadUpdatesAsync(info);
+            _pending = (mgr, info);
+            return ("ready", info.TargetFullRelease.Version.ToString());
+        }
+        catch { return ("error", null); }
+    }
+
     static (UpdateManager, UpdateInfo)? _pending;
 
     /// Installs the downloaded update after the app closes, so the next launch is the new version.

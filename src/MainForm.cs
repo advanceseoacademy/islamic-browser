@@ -459,8 +459,7 @@ class MainForm : Form
             MI("এক্সটেনশন স্টোর", async () => await AddTab(StoreUrl)),
             MI("এক্সটেনশন", async () => await AddTab(ExtensionsUrl)),
             MI("সেটিংস", async () => await AddTab(SettingsUrl), "Ctrl+,"),
-            MI("Islamic Browser সম্পর্কে", () => MessageBox.Show(this,
-                $"Islamic Browser\nভার্সন {Application.ProductVersion.Split('+')[0]}\n\nহালকা ও নিরাপদ ইসলামিক ব্রাউজার।", "সম্পর্কে", MessageBoxButtons.OK, MessageBoxIcon.Information)),
+            MI("Islamic Browser সম্পর্কে", ShowAbout),
             MI("বন্ধ করুন", Close),
         });
     }
@@ -1066,6 +1065,36 @@ class MainForm : Form
     }
 
     // ---------- updates ----------
+    void ShowAbout()
+    {
+        using var f = new Form { Text = "সম্পর্কে", StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
+            ClientSize = new Size(380, 210), BackColor = Theme.Surface, ForeColor = Theme.Text, Font = new Font("Segoe UI", 10f) };
+        var title = new Label { Text = "🕌 Islamic Browser", Font = new Font("Segoe UI", 15f, FontStyle.Bold), AutoSize = true, Location = new Point(20, 16) };
+        var ver = new Label { Text = $"ভার্সন {Application.ProductVersion.Split('+')[0]}\nহালকা ও নিরাপদ ইসলামিক ব্রাউজার।", AutoSize = true, Location = new Point(22, 56) };
+        var status = new Label { Text = Updater.Ready ? $"✓ নতুন ভার্সন {Updater.ReadyVersion} প্রস্তুত" : "", AutoSize = false, Size = new Size(340, 24), Location = new Point(22, 106), ForeColor = Theme.Accent };
+        var btn = new Button { Text = Updater.Ready ? "রিস্টার্ট করে আপডেট করুন" : "আপডেট খুঁজুন", Size = new Size(200, 34), Location = new Point(20, 150), FlatStyle = FlatStyle.Flat, BackColor = Theme.Accent, ForeColor = Color.White, Cursor = Cursors.Hand };
+        btn.FlatAppearance.BorderSize = 0;
+        var close = new Button { Text = "বন্ধ", Size = new Size(90, 34), Location = new Point(270, 150), FlatStyle = FlatStyle.Flat, BackColor = Theme.Field, ForeColor = Theme.Text, DialogResult = DialogResult.Cancel };
+        close.FlatAppearance.BorderSize = 0;
+        btn.Click += async (_, _) =>
+        {
+            if (Updater.Ready) { Updater.ApplyAndRestart(); return; }
+            btn.Enabled = false; status.ForeColor = Theme.Text; status.Text = "খোঁজা হচ্ছে...";
+            var (st, v) = await Updater.CheckForAboutAsync();
+            btn.Enabled = true;
+            switch (st)
+            {
+                case "ready": status.ForeColor = Theme.Accent; status.Text = $"✓ নতুন ভার্সন {v} ডাউনলোড হয়েছে"; btn.Text = "রিস্টার্ট করে আপডেট করুন"; updateFound = true; break;
+                case "latest": status.ForeColor = Theme.Text; status.Text = "✓ আপনি সর্বশেষ ভার্সন ব্যবহার করছেন"; break;
+                case "dev": status.ForeColor = Theme.Text; status.Text = "ইনস্টল করা ভার্সনে আপডেট কাজ করে"; break;
+                default: status.ForeColor = Color.IndianRed; status.Text = "খোঁজা যায়নি — ইন্টারনেট দেখুন"; break;
+            }
+        };
+        f.CancelButton = close;
+        f.Controls.AddRange(new Control[] { title, ver, status, btn, close });
+        f.ShowDialog(this);
+    }
+
     System.Windows.Forms.Timer? updTimer;
     bool updateFound;
     async Task CheckUpdate()
