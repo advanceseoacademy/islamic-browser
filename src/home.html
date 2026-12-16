@@ -216,6 +216,7 @@ let ct;cq.oninput=()=>{clearTimeout(ct);const q=cq.value.trim();if(q.length<2){c
  city.textContent="– "+c;
  try{const j=await (await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=${st.Method||1}&school=1`)).json();
   const t=j.data.timings,bn={Fajr:"ফজর",Dhuhr:"যোহর",Asr:"আসর",Maghrib:"মাগরিব",Isha:"এশা"};
+  try{wv&&wv.postMessage({type:'prayerTimes',times:Object.fromEntries(Object.keys(bn).map(k=>[k,t[k].slice(0,5)]))})}catch{}
   const m=x=>{const[a,b]=t[x].split(':');return a*60+ +b},nm=now.getHours()*60+now.getMinutes();
   const nx=Object.keys(bn).find(k=>m(k)>nm)||"Fajr";
   times.innerHTML=Object.keys(bn).map(k=>{const[a,b]=t[k].split(':');const h=a%12||12;

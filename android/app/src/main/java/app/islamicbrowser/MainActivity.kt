@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.text.Editable
@@ -94,6 +95,8 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- lifecycle
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 77)
         Store.init(this)
         Blocker.load(this); Blocker.refresh(this)
         window.statusBarColor = cSurface; window.navigationBarColor = cSurface
@@ -591,6 +594,7 @@ class MainActivity : Activity() {
         val d = try { JSONObject(message.data ?: return) } catch (e: Exception) { return }
         when (d.optString("type")) {
             "getSettings" -> reply(view, settingsJson())
+            "prayerTimes" -> d.optJSONObject("times")?.let { Azan.save(applicationContext, it) }
             "set" -> {
                 val k = d.optString("key"); val v = d.opt("value")
                 if (k == "Blocker" && v == false && Pin.has && !Pin.verify(d.optString("pin", null))) {
@@ -601,6 +605,7 @@ class MainActivity : Activity() {
                     else { Store.settings.put("CityName", ""); Store.settings.put("CityLat", 0.0); Store.settings.put("CityLon", 0.0) }
                 } else if (v != null && v != JSONObject.NULL) Store.settings.put(k, v)
                 Store.saveSettings()
+                if (k == "Azan") Azan.schedule(applicationContext)
                 if (k == "Theme") runOnUiThread { recreate() }
             }
             "setPin" -> {

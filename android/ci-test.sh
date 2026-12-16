@@ -15,5 +15,6 @@ view "https://islamic.home/settings.html"; sleep 6; shot a5_settings
 view "https://islamic.home/bookmarks.html"; sleep 5; shot a6_bookmarks
 view "https://example.com"; sleep 6; shot a7_example
 view "https://islamic.home/home.html"; sleep 12; shot a8_home
+adb shell dumpsys alarm | grep -c "app.islamicbrowser" > "$OUT/alarm_count.txt"; adb shell dumpsys alarm | grep -i "islamicbrowser" | head -12 > "$OUT/alarms.txt"; cat "$OUT/alarm_count.txt" "$OUT/alarms.txt"
 adb logcat -d -s AndroidRuntime:E ActivityManager:E | head -60 > "$OUT/crash.txt"
 cat "$OUT/crash.txt"
