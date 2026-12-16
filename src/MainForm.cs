@@ -837,29 +837,7 @@ class MainForm : Form
 
         core.SetVirtualHostNameToFolderMapping("islamic.home", AppContext.BaseDirectory, CoreWebView2HostResourceAccessKind.Allow);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(PmScript);
-        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
-        core.WebResourceRequested += (_, e) =>
-        {
-            if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var u)) return;
-            var host = u.Host;
-            if (host == "islamic.home") return;
-            bool doc = e.ResourceContext == CoreWebView2WebResourceContext.Document;
-            if (Blocker.IsHaram(host))
-            {
-                var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(doc ? Blocker.BlockedPage : ""));
-                e.Response = core.Environment.CreateWebResourceResponse(stream, 403, "Blocked", "Content-Type: text/html; charset=utf-8");
-            }
-            else if (doc && Blocker.IsBadSearch(u))
-            {
-                var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Blocker.BlockedSearchPage));
-                e.Response = core.Environment.CreateWebResourceResponse(stream, 403, "Blocked", "Content-Type: text/html; charset=utf-8");
-            }
-            else if (doc && Blocker.SafeSearchUrl(u) is { } safe)
-                e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(), 302, "Found", "Location: " + safe + "\r\nCache-Control: no-store");
-            else if (Blocker.NeedsYouTubeRestrict(host)) e.Request.Headers.SetHeader("YouTube-Restrict", "Strict");
-            else if (Blocker.IsAd(host))
-                e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(), 204, "No Content", "");
-        };
+        HookBlocker(core);
         core.NavigationStarting += (_, _) => { tab.Loading = true; if (Cur == tab) UpdateChrome(); };
         core.NavigationCompleted += (_, e) =>
         {
@@ -896,6 +874,7 @@ class MainForm : Form
         };
         core.NewWindowRequested += async (_, e) =>
         {
+            if (e.IsUserInitiated && (e.WindowFeatures.HasSize || e.WindowFeatures.HasPosition)) { OpenPopup(e); return; }
             e.Handled = true;
             // links opened from a page: new tab goes right next to this one, and you stay where you are
             int from = tabs.IndexOf(tab); if (from < 0) { await AddTab(e.Uri); return; }
@@ -911,6 +890,64 @@ class MainForm : Form
     }
 
     BTab? bgOpener, bgLast;
+
+    /// Blocker / safe-search / ad-filter hooks; used by every tab and by popup windows.
+    static void HookBlocker(CoreWebView2 core)
+    {
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, e) =>
+        {
+            if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var u)) return;
+            var host = u.Host;
+            if (host == "islamic.home") return;
+            bool doc = e.ResourceContext == CoreWebView2WebResourceContext.Document;
+            if (Blocker.IsHaram(host))
+            {
+                var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(doc ? Blocker.BlockedPage : ""));
+                e.Response = core.Environment.CreateWebResourceResponse(stream, 403, "Blocked", "Content-Type: text/html; charset=utf-8");
+            }
+            else if (doc && Blocker.IsBadSearch(u))
+            {
+                var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Blocker.BlockedSearchPage));
+                e.Response = core.Environment.CreateWebResourceResponse(stream, 403, "Blocked", "Content-Type: text/html; charset=utf-8");
+            }
+            else if (doc && Blocker.SafeSearchUrl(u) is { } safe)
+                e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(), 302, "Found", "Location: " + safe + "\r\nCache-Control: no-store");
+            else if (Blocker.NeedsYouTubeRestrict(host)) e.Request.Headers.SetHeader("YouTube-Restrict", "Strict");
+            else if (Blocker.IsAd(host))
+                e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(), 204, "No Content", "");
+        };
+    }
+
+    /// window.open(...) with size/position (calls, sign-in, payment) needs a real popup that keeps window.opener.
+    void OpenPopup(CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        var deferral = e.GetDeferral();
+        var f = new Form { Text = "Islamic Browser", StartPosition = FormStartPosition.CenterParent, Icon = Icon, BackColor = Theme.Surface,
+            ClientSize = new Size(Math.Clamp((int)e.WindowFeatures.Width, 360, 1600), Math.Clamp((int)e.WindowFeatures.Height, 300, 1200)) };
+        if (e.WindowFeatures.Width == 0 || e.WindowFeatures.Height == 0) f.ClientSize = new Size(900, 650);
+        var wv = new WebView2 { Dock = DockStyle.Fill };
+        f.Controls.Add(wv);
+        f.FormClosed += (_, _) => wv.Dispose();
+        f.Load += async (_, _) =>
+        {
+            try
+            {
+                await wv.EnsureCoreWebView2Async(env);
+                var c = wv.CoreWebView2;
+                c.SetVirtualHostNameToFolderMapping("islamic.home", AppContext.BaseDirectory, CoreWebView2HostResourceAccessKind.Allow);
+                HookBlocker(c);
+                c.DocumentTitleChanged += (_, _) => f.Text = string.IsNullOrWhiteSpace(c.DocumentTitle) ? "Islamic Browser" : c.DocumentTitle;
+                c.WindowCloseRequested += (_, _) => f.Close();
+                c.NewWindowRequested += (_, e2) => { e2.Handled = true; _ = AddTab(e2.Uri); };
+                e.NewWindow = c;
+            }
+            catch { }
+            finally { deferral.Complete(); }
+        };
+        f.Show(this);
+    }
+
 
     void CloseTab(int i)
     {
