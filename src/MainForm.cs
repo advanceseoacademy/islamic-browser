@@ -919,7 +919,7 @@ class MainForm : Form
         if (input.Length == 0 || Cur?.View.CoreWebView2 == null) return;
         string url;
         if (Uri.TryCreate(input, UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https")) url = input;
-        else if (!input.Contains(' ') && input.Contains('.')) url = "https://" + input;
+        else if (!input.Contains(' ') && input.Contains('.') && !System.Text.RegularExpressions.Regex.IsMatch(input, @"^[A-Za-z]+:(?!\d)")) url = "https://" + input;   // "site:https://…" etc. is a search, not a host
         else url = Store.SearchUrl(input);
         Cur.View.CoreWebView2.Navigate(url);
     }

@@ -593,8 +593,11 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         window.makeFirstResponder(w)
     }
     func resolve(_ s: String) -> URL {
-        if s.contains("://"), let u = URL(string: s) { return u }
-        let looksHost = !s.contains(" ") && (s.contains(".") || s.hasPrefix("localhost"))
+        let lower = s.lowercased()
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("file://"), let u = URL(string: s) { return u }
+        // "site:https://…" and similar operators are searches, not hosts
+        let isOperator = s.range(of: #"^[A-Za-z]+:(?!\d)"#, options: .regularExpression) != nil
+        let looksHost = !s.contains(" ") && !isOperator && (s.contains(".") || s.hasPrefix("localhost"))
         if looksHost {
             let local = s.hasPrefix("localhost") || (s.first?.isNumber ?? false)
             if let u = URL(string: (local ? "http://" : "https://") + s) { return u }
@@ -622,7 +625,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         if (n.object as? NSTextField) === address { hideSuggest() }
     }
     func typedRow(_ q: String) -> SuggestView.Row {
-        let urlLike = q.contains("://") || (!q.contains(" ") && q.contains("."))
+        let urlLike = q.lowercased().hasPrefix("http://") || q.lowercased().hasPrefix("https://") || (!q.contains(" ") && q.range(of: #"^[A-Za-z]+:(?!\d)"#, options: .regularExpression) == nil && q.contains("."))
         return .init(text: q, value: q, kind: urlLike ? "G" : "T")
     }
     func scheduleSuggest() {
