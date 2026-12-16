@@ -257,6 +257,7 @@ class AddressBox : Control
         BackColor = Theme.Surface;
         Controls.Add(Input);
         Input.Enter += (_, _) => { focused = true; Input.BackColor = Theme.FieldFocus; Invalidate(); BeginInvoke(() => Input.SelectAll()); };
+        Input.DoubleClick += (_, _) => Input.SelectAll();    // double-click selects the whole address, not one word
         Input.Leave += (_, _) => { focused = false; Input.BackColor = Theme.Field; Invalidate(); };
     }
     int S(int v) => v * DeviceDpi / 96;
