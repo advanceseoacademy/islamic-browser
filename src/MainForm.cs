@@ -50,6 +50,7 @@ class MainForm : Form
     readonly IconButton findPrev = new("\uE70E"), findNext = new("\uE70D"), findClose = new("\uE711");
     readonly Chip prayerChip = new() { Visible = false, Cursor = Cursors.Hand };
     readonly Chip updateChip = new() { Visible = false, Fill = Theme.Gold, Fore = Theme.Green, Cursor = Cursors.Hand };
+    long menuClosedAt;
     readonly ContextMenuStrip menu = new() { Font = new Font("Segoe UI", 10f), ShowImageMargin = false };
     static readonly Icon AppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
     readonly NotifyIcon tray = new() { Icon = AppIcon, Visible = true, Text = "Islamic Browser" };
@@ -113,7 +114,13 @@ class MainForm : Form
         strip.TabMoved += MoveTab;
 
         BuildMenu();
-        menuBtn.Click += (_, _) => menu.Show(menuBtn, new Point(menuBtn.Width, menuBtn.Height + S(4)), ToolStripDropDownDirection.BelowLeft);
+        // clicking ⋯ again while the menu is open closes it (the click that dismisses the menu must not reopen it)
+        menu.Closed += (_, _) => menuClosedAt = Environment.TickCount64;
+        menuBtn.Click += (_, _) =>
+        {
+            if (Environment.TickCount64 - menuClosedAt < 300) return;
+            menu.Show(menuBtn, new Point(menuBtn.Width, menuBtn.Height + S(4)), ToolStripDropDownDirection.BelowLeft);
+        };
 
         saveBar.Height = S(46);
         foreach (Control c in new Control[] { saveLabel, saveYes, saveNo, saveNever }) saveBar.Controls.Add(c);
