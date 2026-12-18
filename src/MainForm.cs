@@ -757,7 +757,7 @@ class MainForm : Form
     {
         var t = Cur; if (t == null) return;
         var src = t.View.Source?.ToString() ?? "";
-        bool isHome = src.StartsWith("https://islamic.home") || src == "";
+        bool isHome = src.StartsWith("https://islamic.home") || src == "" || src == "about:blank";
         SetAddressText(isHome ? "" : src);
         address.Secure = isHome || src.StartsWith("https://");
         address.Invalidate();
