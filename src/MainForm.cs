@@ -825,10 +825,11 @@ class MainForm : Form
         if (env == null) return;
         var tab = new BTab();
         if (title != null) tab.Item.Title = title;
-        tab.View = new WebView2 { Dock = DockStyle.Fill, Visible = false };
+        tab.View = new WebView2 { Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = Theme.Surface };   // no white flash while the page loads
         content.Controls.Add(tab.View);
         int at = Math.Clamp(insertAt ?? tabs.Count, 0, tabs.Count);
         tabs.Insert(at, tab); strip.Items.Insert(at, tab.Item);
+        if (!restoring) strip.Grow(tab.Item);
         if (!background) Select(at);
         await tab.View.EnsureCoreWebView2Async(env);
         var core = tab.View.CoreWebView2;

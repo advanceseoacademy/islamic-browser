@@ -63,7 +63,10 @@ class TabStrip : Control
     public event Action<int, int>? TabMoved;     // drag-reorder: (from, to)
     int dragFrom = -1, dragStartX, grabOff, dragX; bool dragging;
     readonly Dictionary<TabItem, float> slide = new();     // easing offsets so neighbours glide into place
+    readonly Dictionary<TabItem, float> grow = new();      // 0..1 width factor so a new tab opens smoothly
     readonly System.Windows.Forms.Timer anim = new() { Interval = 15 };
+    public void Grow(TabItem it) { if (it.Pinned) return; grow[it] = 0.08f; anim.Start(); Invalidate(); }
+    float GW(TabItem t) => grow.TryGetValue(t, out var g) ? g : 1f;
     int hover = -1; bool hoverClose, hoverPlus;
     readonly Font font = new("Segoe UI", 9f);
     Font? iconFont;
@@ -73,8 +76,9 @@ class TabStrip : Control
         DoubleBuffered = true; BackColor = Theme.Green; SetStyle(ControlStyles.ResizeRedraw, true);
         anim.Tick += (_, _) =>
         {
+            foreach (var k in grow.Keys.ToList()) { var g = grow[k] + (1f - grow[k]) * 0.28f; if (g > 0.985f) grow.Remove(k); else grow[k] = g; }
             foreach (var k in slide.Keys.ToList()) { var v = slide[k] * 0.72f; if (Math.Abs(v) < 0.6f) slide.Remove(k); else slide[k] = v; }
-            if (slide.Count == 0 && !dragging) anim.Stop();
+            if (slide.Count == 0 && grow.Count == 0 && !dragging) anim.Stop();
             Invalidate();
         };
     }
@@ -103,8 +107,8 @@ class TabStrip : Control
         int avail = Width - S(8) - S(44) - pinned * pw;
         int w = normal == 0 ? S(200) : Math.Clamp(avail / normal, S(110), S(230));
         int x = S(8);
-        for (int k = 0; k < i; k++) x += Items[k].Pinned ? pw : w;
-        int wi = Items[i].Pinned ? pw : w;
+        for (int k = 0; k < i; k++) x += Items[k].Pinned ? pw : (int)(w * GW(Items[k]));
+        int wi = Items[i].Pinned ? pw : (int)(w * GW(Items[i]));
         return new Rectangle(x, S(6), wi - S(2), Height - S(6));
     }
     Rectangle CloseRect(Rectangle t) => new(t.Right - S(28), t.Y + (t.Height - S(20)) / 2, S(20), S(20));
