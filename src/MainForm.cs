@@ -51,6 +51,8 @@ class MainForm : Form
     readonly Chip prayerChip = new() { Visible = false, Cursor = Cursors.Hand };
     readonly Chip updateChip = new() { Visible = false, Fill = Theme.Gold, Fore = Theme.Green, Cursor = Cursors.Hand };
     long menuClosedAt;
+    // private window profile: a throw-away folder, deleted when the window closes
+    static readonly string privDir = Path.Combine(Path.GetTempPath(), "IslamicBrowserPrivate_" + Guid.NewGuid().ToString("N"));
     readonly ContextMenuStrip menu = new() { Font = new Font("Segoe UI", 10f), ShowImageMargin = false };
     static readonly Icon AppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
     readonly NotifyIcon tray = new() { Icon = AppIcon, Visible = true, Text = "Islamic Browser" };
@@ -64,7 +66,8 @@ class MainForm : Form
 
     public MainForm()
     {
-        Text = "Islamic Browser v" + (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
+        if (Program.Private) { tray.Visible = false; }
+        Text = Program.Private ? "🕶 Islamic Browser — প্রাইভেট উইন্ডো" : "Islamic Browser v" + (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
         Size = new Size(1280, 820);
         MinimumSize = new Size(640, 420);
         StartPosition = FormStartPosition.CenterScreen;
@@ -166,15 +169,27 @@ class MainForm : Form
 
         KeyDown += (_, e) => { if (Shortcut(e.KeyCode, e.Control, e.Shift, e.Alt)) e.Handled = e.SuppressKeyPress = true; };
         FormClosing += (_, _) => SaveSession();
-        FormClosed += (_, _) => { tray.Dispose(); Updater.ApplyOnExit(); };
+        FormClosed += (_, _) =>
+        {
+            tray.Dispose(); Updater.ApplyOnExit();
+            if (Program.Private)
+            {
+                // the process ends right after this, so a detached helper deletes the temp profile once WebView2 has let go of it
+                try { Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 5 127.0.0.1 >nul & rmdir /s /q \"{privDir}\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden }); } catch { }
+            }
+        };
 
         ApplyTheme();
 
         Load += async (_, _) =>
         {
-            var data = Store.WebViewDir;
+            if (Program.Private)
+                foreach (var d in Directory.GetDirectories(Path.GetTempPath(), "IslamicBrowserPrivate_*"))
+                    try { if (d != privDir && Directory.GetLastWriteTime(d) < DateTime.Now.AddHours(-12)) Directory.Delete(d, true); } catch { }
+            var data = Program.Private ? privDir : Store.WebViewDir;
             env = await CoreWebView2Environment.CreateAsync(null, data, new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true });
             await RestoreOrHome();
+            if (Program.Private) return;     // private window: no prayer chip / update checks of its own
             clock.Tick += (_, _) => Tick();
             clock.Start();
             await RefreshPrayers();
@@ -206,6 +221,7 @@ class MainForm : Form
             {
                 case Keys.T when shift: if (closedTabs.Count > 0) _ = AddTab(closedTabs.Pop()); return true;
                 case Keys.T: _ = NewTab(); return true;
+                case Keys.N when shift: NewPrivateWindow(); return true;
                 case Keys.N: NewWindow(); return true;
                 case Keys.W: CloseTab(strip.Selected); return true;
                 case Keys.L: address.Input.Focus(); return true;
@@ -451,6 +467,7 @@ class MainForm : Form
         {
             MI("নতুন ট্যাব", async () => await NewTab(), "Ctrl+T"),
             MI("নতুন উইন্ডো", () => NewWindow(), "Ctrl+N"),
+            MI("🕶 নতুন প্রাইভেট উইন্ডো", NewPrivateWindow, "Ctrl+Shift+N"),
             new ToolStripSeparator(),
             bm, hist,
             MI("ডাউনলোড", () => Cur?.View.CoreWebView2?.OpenDefaultDownloadDialog(), "Ctrl+J"),
@@ -538,7 +555,7 @@ class MainForm : Form
                         core.PostWebMessageAsJson(JsonSerializer.Serialize(new Dictionary<string, string> { ["__pm"] = "fill", ["u"] = c.Username, ["p"] = c.Password }));
                     break;
                 case "sub":
-                    if (!Store.Settings.SavePasswords || Vault.IsNever(origin)) return;
+                    if (Program.Private || !Store.Settings.SavePasswords || Vault.IsNever(origin)) return;
                     var u = r.GetProperty("u").GetString() ?? ""; var p = r.GetProperty("p").GetString() ?? "";
                     if (p.Length == 0) return;
                     var ex = Vault.Find(origin, u);
@@ -724,6 +741,10 @@ class MainForm : Form
                         case "SavePasswords": st.SavePasswords = v.GetBoolean(); break;
                         case "AutoFill": st.AutoFill = v.GetBoolean(); break;
                         case "Azan": st.Azan = v.GetBoolean(); break;
+                        case "PrivatePin":
+                            if (!v.GetBoolean() && Pin.Has && !Pin.Verify(r.TryGetProperty("pin", out var pp2) ? pp2.GetString() : null))
+                            { core.PostWebMessageAsJson("{\"pinResult\":\"bad\"}"); SendSettings(core); return; }
+                            st.PrivatePin = v.GetBoolean(); break;
                         case "Chip": st.Chip = v.GetBoolean(); LayoutToolbar(); break;
                         case "Method": st.Method = v.GetInt32(); _ = RefreshPrayers(); break;
                         case "City":
@@ -853,7 +874,7 @@ class MainForm : Form
             if (tab.FocusAddress) { tab.FocusAddress = false; if (Cur == tab) FocusAddressBar(); }
             SaveSession();
             var src = core.Source;
-            if (e.IsSuccess && src.StartsWith("http") && !src.StartsWith("https://islamic.home")
+            if (!Program.Private && e.IsSuccess && src.StartsWith("http") && !src.StartsWith("https://islamic.home")
                 && !(Store.History.Count > 0 && Store.History[^1].Url == src))
             { Store.History.Add(new HistoryItem(core.DocumentTitle, src, DateTime.Now)); Store.SaveHistory(); }
         };
@@ -981,6 +1002,29 @@ class MainForm : Form
     }
 
     // ---------- tab context menu ----------
+    void NewPrivateWindow()
+    {
+        if (Pin.Has && Store.Settings.PrivatePin && !AskPin("প্রাইভেট উইন্ডো খুলতে আপনার PIN লিখুন")) return;
+        try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--private") { UseShellExecute = false }); }
+        catch { }
+    }
+
+    bool AskPin(string text)
+    {
+        using var f = new Form { Text = "PIN দিন", StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
+            ClientSize = new Size(360, 150), BackColor = Theme.Surface, ForeColor = Theme.Text, Font = new Font("Segoe UI", 10f) };
+        var l = new Label { Text = text, AutoSize = false, Size = new Size(320, 40), Location = new Point(20, 14) };
+        var tb = new TextBox { UseSystemPasswordChar = true, Size = new Size(320, 28), Location = new Point(20, 56), BackColor = Theme.Field, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
+        var ok = new Button { Text = "ঠিক আছে", Size = new Size(100, 32), Location = new Point(240, 100), FlatStyle = FlatStyle.Flat, BackColor = Theme.Accent, ForeColor = Color.White, DialogResult = DialogResult.OK };
+        var no = new Button { Text = "বাতিল", Size = new Size(90, 32), Location = new Point(140, 100), FlatStyle = FlatStyle.Flat, BackColor = Theme.Field, ForeColor = Theme.Text, DialogResult = DialogResult.Cancel };
+        ok.FlatAppearance.BorderSize = 0; no.FlatAppearance.BorderSize = 0;
+        f.AcceptButton = ok; f.CancelButton = no; f.Controls.AddRange(new Control[] { l, tb, ok, no });
+        if (f.ShowDialog(this) != DialogResult.OK) return false;
+        if (Pin.Verify(tb.Text)) return true;
+        MessageBox.Show(this, "PIN ভুল হয়েছে", "PIN", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        return false;
+    }
+
     static void NewWindow(string? url = null)
     {
         try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, url == null ? "--new-window" : $"--new-window \"{url}\"") { UseShellExecute = false }); }
@@ -1092,7 +1136,7 @@ class MainForm : Form
 
     async Task RestoreOrHome()
     {
-        if (Program.Secondary) { await AddTab(Program.StartUrl ?? HomeUrl); return; }
+        if (Program.Secondary) { await AddTab(Program.StartUrl ?? (Program.Private ? HomeUrl + "?private=1" : HomeUrl)); return; }
         var ses = Store.Settings.RestoreTabs ? Store.LoadSession() : new Session();
         var real = ses.Tabs.Where(t => !t.Url.StartsWith("https://islamic.home/home.html")).ToList();
         if (ses.Tabs.Count == 0 || real.Count == 0) { await AddTab(HomeUrl); return; }

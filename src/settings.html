@@ -36,6 +36,7 @@ button{padding:9px 18px;border:0;border-radius:8px;background:#b3261e;color:#fff
 <label class="sw"><input type="checkbox" id="Blocker"><span></span></label></div>
 <div class="row"><div><b>সুরক্ষা লিস্ট</b><small id="lsz">অ্যাডাল্ট ও জুয়ার সাইট লিস্ট, জোর করে Safe Search (Google/Bing/DuckDuckGo/YouTube), অশ্লীল সার্চ ব্লক এবং প্রক্সি/VPN সাইট ব্লক — ব্লকার চালু থাকলে সব সক্রিয়</small></div><span style="color:#14705a;font-weight:600">✔ সক্রিয়</span></div>
 <div class="row"><div><b>PIN দিয়ে ব্লকার সুরক্ষিত করুন</b><small id="pinsub">PIN ছাড়া কেউ ব্লকার বন্ধ করতে পারবে না</small></div><span><button class="g" id="pinset">PIN সেট করুন</button> <button id="pinrm" style="display:none">PIN সরান</button></span></div></div>
+<div class="row"><div><b>প্রাইভেট উইন্ডো খুলতে PIN লাগবে</b><small>PIN সেট থাকলে PIN ছাড়া প্রাইভেট উইন্ডো খোলা যাবে না</small></div><label class="sw"><input type="checkbox" id="PrivatePin"><span></span></label></div>
 
 <h2>নামাজ</h2>
 <div class="card">
@@ -75,11 +76,11 @@ window.chrome?.webview?.addEventListener('message',e=>{const d=e.data;
  if(d.pinResult){toast(d.pinResult==='bad'?'PIN ভুল হয়েছে':d.pinResult==='set'?'PIN সংরক্ষিত হয়েছে':'PIN সরানো হয়েছে');return}
  hasPin=!!d.HasPin;paintPin();
  for(const k of ['SearchEngine','Method','Theme']) document.getElementById(k).value=d[k];
- for(const k of ['Blocker','Azan','Chip','SavePasswords','AutoFill','RestoreTabs','SearchSuggest']) document.getElementById(k).checked=d[k];
+ for(const k of ['Blocker','Azan','Chip','SavePasswords','AutoFill','RestoreTabs','SearchSuggest','PrivatePin']) document.getElementById(k).checked=d[k];
  if(d.ListSize)lsz.textContent='✔ '+d.ListSize.toLocaleString('bn-BD')+' টি অ্যাডাল্ট/জুয়ার সাইট লিস্টে • Safe Search জোর করে চালু • অশ্লীল সার্চ ও প্রক্সি/VPN সাইট ব্লক'});
-for(const k of ['SearchEngine','Method','Theme','Blocker','Azan','Chip','SavePasswords','AutoFill','RestoreTabs','SearchSuggest']){const el=document.getElementById(k);
+for(const k of ['SearchEngine','Method','Theme','Blocker','Azan','Chip','SavePasswords','AutoFill','RestoreTabs','SearchSuggest','PrivatePin']){const el=document.getElementById(k);
  el.addEventListener('change',async()=>{
-  if(k==='Blocker'&&!el.checked&&hasPin){const r=await ask('PIN দিন','ব্লকার বন্ধ করতে আপনার PIN লিখুন');if(!r){el.checked=true;return}post({type:'set',key:k,value:false,pin:r.pin});return}
+  if((k==='Blocker'||k==='PrivatePin')&&!el.checked&&hasPin){const r=await ask('PIN দিন',k==='Blocker'?'ব্লকার বন্ধ করতে আপনার PIN লিখুন':'এই সুরক্ষা বন্ধ করতে আপনার PIN লিখুন');if(!r){el.checked=true;return}post({type:'set',key:k,value:false,pin:r.pin});return}
   post({type:'set',key:k,value:el.type==='checkbox'?el.checked:k==='Method'?+el.value:el.value});toast('সংরক্ষিত হয়েছে')});}
 pinset.onclick=async()=>{let old=null;if(hasPin){const o=await ask('বর্তমান PIN','আগে বর্তমান PIN লিখুন');if(!o)return;old=o.pin}
  const r=await ask(hasPin?'নতুন PIN':'PIN সেট করুন','কমপক্ষে ৪ অক্ষর। এই PIN ছাড়া ব্লকার বন্ধ করা যাবে না।',true);if(!r)return;

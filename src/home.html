@@ -223,4 +223,9 @@ let ct;cq.oninput=()=>{clearTimeout(ct);const q=cq.value.trim();if(q.length<2){c
    return `<div class="pt ${k==nx?'n':''}"><span>${bn[k]}</span><span>${h}:${b} ${a<12?'AM':'PM'}</span></div>`}).join('');
  }catch{times.textContent="লোড করা যায়নি";}
 })();
+
+if(/[?&]private=1/.test(location.search)){document.title='প্রাইভেট উইন্ডো';
+ const b=document.createElement('div');b.style.cssText='margin:14px auto;max-width:760px;padding:14px 18px;border-radius:14px;background:#2a1f45;color:#e6dcff;font-size:14px;line-height:1.7;text-align:center;border:1px solid #6a4fb3';
+ b.innerHTML='🕶 <b>প্রাইভেট উইন্ডো</b><br>এই উইন্ডো বন্ধ করলে হিস্ট্রি, কুকি ও লগইন মুছে যাবে। তবে ব্লকার ও Safe Search চালু থাকবে। আপনার ইন্টারনেট প্রদানকারী বা নেটওয়ার্ক মালিক এখনো আপনার ভিজিট দেখতে পারে।';
+ document.querySelector('header').after(b)}
 </script></body></html>

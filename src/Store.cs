@@ -20,6 +20,7 @@ class AppSettings
     public bool RestoreTabs { get; set; } = true;
     public bool SearchSuggest { get; set; } = true;
     public bool BookmarksBar { get; set; } = true;
+    public bool PrivatePin { get; set; } = true;    // PIN required to open a private window (when a PIN is set)
     public string CityName { get; set; } = "";     // manual location override (empty = detect from IP)
     public double CityLat { get; set; }
     public double CityLon { get; set; }
